@@ -82,5 +82,5 @@ do $$ begin
   alter publication supabase_realtime add table public.docs;
 exception when duplicate_object then null; end $$;
 
--- QUAN TRỌNG: thêm tài khoản quản trị đầu tiên (đổi email)
+-- QUAN TRỌNG: sau khi chạy, thêm tài khoản quản trị đầu tiên trong SQL Editor (đổi email):
 -- insert into public.members(email, role, chuc_danh) values ('email-cua-anh@congty.vn', 'admin', 'CEO');

@@ -17,8 +17,8 @@ Minisite quản lý dự án kiểu PMO, thay cho file Excel "PMO Dashboard 2027
 | `app.js` | Các màn hình, form, nhập/xuất Excel, kết nối dữ liệu |
 | `db-supabase.js` | Lớp dữ liệu Supabase, cùng giao diện với `claude.use("db")` |
 | `config.js` | URL và anon key Supabase |
-| `supabase/schema.sql` | Bảng, phân quyền (RLS), hàm cấp mã CV |
-| `supabase/seed_du_lieu_mau.sql` | 30 việc mẫu cho Supabase |
+| `supabase/migrations/` | Bảng, phân quyền (RLS), hàm cấp mã CV, dữ liệu mẫu |
+| `supabase/config.toml`, `supabase/seed.sql` | Cấu hình cho Supabase GitHub integration |
 | `vendor/` | supabase-js 2.45.4 và SheetJS 0.18.5, để trang không phụ thuộc CDN |
 | `tests/logic.test.js` | 13 ca nghiệm thu: `node tests/logic.test.js` |
 | `scripts/seed_du_lieu_mau.js` | 30 việc mẫu (đánh dấu `sample: true`) |
@@ -30,17 +30,21 @@ Minisite quản lý dự án kiểu PMO, thay cho file Excel "PMO Dashboard 2027
 
 App tự nhận ra đang chạy ở đâu: có `window.claude` thì dùng Claude, không có thì dùng Supabase.
 
-## Cài bản tự host (khoảng 15 phút)
-1. Tạo project miễn phí tại https://supabase.com (chọn region Singapore).
-2. Vào **SQL Editor**, dán và chạy toàn bộ `supabase/schema.sql`.
-3. Vẫn trong SQL Editor, thêm tài khoản quản trị đầu tiên (đổi email):
+## Cài bản tự host
+Trang web: https://cpptam-blip.github.io/pmo-2027-minisite/ (GitHub Pages, nhánh `main`, thư mục gốc).
+
+Repo đã nối với Supabase qua GitHub integration. Mỗi lần đẩy lên `main`, Supabase tự chạy các file mới trong `supabase/migrations/` (cần bật **Deploy to production** trong Supabase → Project Settings → Integrations → GitHub, Working directory để `.`).
+- `20261220000000_pmo_init.sql`: bảng, phân quyền, hàm cấp mã CV.
+- `20261220000100_pmo_du_lieu_mau.sql`: 30 việc mẫu (xoá được bằng nút trong Cài đặt).
+- `supabase/seed.sql`: cùng dữ liệu mẫu, chỉ dùng cho nhánh thử (preview branch).
+
+Việc làm tay một lần:
+1. Supabase → **SQL Editor**, thêm tài khoản quản trị đầu tiên (đổi email):
    ```sql
    insert into public.members(email, role, chuc_danh) values ('email-cua-anh@congty.vn', 'admin', 'CEO');
    ```
-4. (Tuỳ chọn) chạy `supabase/seed_du_lieu_mau.sql` để có 30 việc mẫu.
-5. Vào **Project Settings → API**, copy *Project URL* và *anon public key* dán vào `config.js`, commit lên nhánh `main`.
-6. Vào **Authentication → URL Configuration**, đặt *Site URL* là địa chỉ GitHub Pages của repo (ví dụ `https://<tài-khoản>.github.io/pmo-2027-minisite/`).
-7. Mỗi lần đẩy lên `main`, workflow `.github/workflows/pages.yml` chạy kiểm thử logic rồi tự đưa trang lên GitHub Pages.
+2. Supabase → **Project Settings → API**: copy *Project URL* và *anon public key* dán vào `config.js`, đẩy lên `main`.
+3. Supabase → **Authentication → URL Configuration**: *Site URL* = `https://cpptam-blip.github.io/pmo-2027-minisite/`.
 
 ### Thêm người dùng
 Chạy trong SQL Editor (hoặc Table Editor → `members`):
