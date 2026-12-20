@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PMO 2027</title>
+<meta name="claude:search" content="Ứng dụng quản lý dự án kiểu PMO cho ba outlet KALÀ KALÀ, The 1920's Lounge và On The Radio. Người dùng nhập và cập nhật công việc, theo dõi tiến độ, quá hạn, phê duyệt, xem dashboard năm, tháng và điểm hiệu quả theo bộ phận. Giao diện tối gọn, màu theo outlet, có lịch nhiệt, Gantt và Kanban; giống một project tracker hoặc PMO dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F4F0,#0E1016);--card:light-dark(#FFFFFF,#171A23);--card2:light-dark(#EEEDE8,#1E2230);--line:light-dark(#E2E0D9,#2A2F3E);
+--ink:light-dark(#14161C,#F2F2F5);--mute:light-dark(#5E6372,#9AA0B4);--acc:#FFD84A;--accInk:#14161C;
+--ht:light-dark(#178F4F,#2FBF6E);--dx:light-dark(#2563EB,#5B8DF7);--qh:light-dark(#D92D2D,#F05252);--ct:light-dark(#7C5CD6,#A78BFA);--huy:#8A90A6;--sd:light-dark(#C27803,#F5A524)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;width:100%}
+textarea{min-height:80px;resize:vertical}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;min-height:40px;font-weight:500}
+button.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:600}
+button.ghost{background:none;border-color:transparent}
+button.dan{color:var(--qh)}
+button:disabled{opacity:.5;cursor:default}
+a{color:inherit}
+.scroll{overflow-x:auto}
+header{background:light-dark(#14161C,#08090D);color:#F2F2F5;position:sticky;top:0;z-index:20}
+.top{display:flex;align-items:center;gap:16px;padding:10px 20px;max-width:1400px;margin:auto;flex-wrap:wrap}
+.brand{font-weight:700;font-size:18px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.dots{display:flex;gap:4px}.dots i{width:10px;height:10px;border-radius:50%;display:block}
+nav{display:flex;gap:2px;overflow-x:auto;flex:1;scrollbar-width:none}
+nav a{padding:8px 12px;border-radius:8px;text-decoration:none;color:#B9BECD;white-space:nowrap;font-weight:500;font-size:14px}
+nav a.on{background:#FFD84A;color:#14161C}
+nav a .n{background:#F05252;color:#fff;border-radius:10px;padding:0 6px;font-size:12px;margin-left:4px}
+.me{display:flex;align-items:center;gap:8px;font-size:13px;color:#B9BECD}
+.me select{width:auto;max-width:200px;min-height:34px;padding:4px 8px;background:#1E2230;border-color:#2A2F3E;color:#F2F2F5;font-size:14px}
+.fbar{border-top:1px solid #23283A}
+.fbar .in{display:flex;gap:10px;padding:8px 20px;max-width:1400px;margin:auto;flex-wrap:wrap;align-items:center}
+.fbar label{font-size:12px;color:#9AA0B4;display:flex;align-items:center;gap:6px}
+.fbar select{width:auto;min-height:34px;padding:4px 8px;background:#1E2230;border-color:#2A2F3E;color:#F2F2F5;font-size:14px}
+.d0{margin-left:auto;font-size:13px;color:#9AA0B4}.d0 b{color:#F2F2F5}.d0.ov b{color:#FFD84A}
+main{max-width:1400px;margin:auto;padding:20px}
+h1{font-size:clamp(26px,3.4vw,38px);line-height:1.08;margin:6px 0 4px;letter-spacing:-.02em}
+h2{font-size:18px;margin:0 0 12px}
+.sub{color:var(--mute);margin:0 0 18px}
+.grid{display:grid;gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer;text-align:left}
+.kpi .l{font-size:13px;color:var(--mute)}.kpi .v{font-size:30px;font-weight:700;line-height:1.15}.kpi .s{font-size:12px;color:var(--mute)}
+.kpi.hero{background:var(--acc);color:var(--accInk);border-color:var(--acc)}.kpi.hero .l,.kpi.hero .s{color:#3A3A2A}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-size:12px;color:var(--mute);font-weight:500;text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--card2)}
+tfoot td{font-weight:700;border-bottom:0}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.chip i{width:8px;height:8px;border-radius:50%;flex:none}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:20px;white-space:nowrap;border:1px solid currentColor}
+.s-ht{color:var(--ht)}.s-dx{color:var(--dx)}.s-qh{color:var(--qh)}.s-ct{color:var(--ct)}.s-huy{color:var(--huy)}.s-sd{color:var(--sd)}
+.bar{height:8px;background:var(--card2);border-radius:4px;overflow:hidden;min-width:60px}.bar>i{display:block;height:100%;background:var(--ht)}
+.pr{display:flex;align-items:center;gap:8px}.pr span{font-size:12px;width:36px;text-align:right}
+.stack{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--card2)}.stack i{display:block;height:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:10px}
+.legend span{display:flex;align-items:center;gap:5px}.legend i{width:10px;height:10px;border-radius:2px}
+.donut{width:170px;height:170px;border-radius:50%;position:relative;flex:none}
+.donut::after{content:"";position:absolute;inset:28px;border-radius:50%;background:var(--card)}
+.donut b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:1;font-size:26px;line-height:1.1}
+.muted{color:var(--mute)}.small{font-size:12px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}
+.tabs button{white-space:nowrap;min-height:34px;padding:4px 12px;font-size:13px}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal .h{font-size:12px;color:var(--mute);text-align:center}
+.cal button{min-height:58px;padding:6px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;border-radius:8px;position:relative}
+.cal button .dd{font-size:12px;opacity:.8}.cal button .c{font-weight:700;font-size:16px}
+.cal button.sel{outline:3px solid var(--acc)}
+.cal button .dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--qh)}
+.mx td{text-align:center}.mx td:first-child{text-align:left}
+.hb{display:grid;grid-template-columns:minmax(90px,160px) minmax(0,1fr) 54px;gap:10px;align-items:center;margin:6px 0;font-size:14px}
+.hb .t{position:relative;height:22px;background:var(--card2);border-radius:4px}
+.hb .t i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.hb .t s{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--ink);opacity:.6}
+.g-A{background:color-mix(in srgb,var(--ht) 30%,transparent)}.g-B{background:color-mix(in srgb,var(--ht) 14%,transparent)}.g-C{background:color-mix(in srgb,var(--sd) 22%,transparent)}.g-D{background:color-mix(in srgb,var(--qh) 22%,transparent)}
+.drawer{position:fixed;inset:0;z-index:50;display:none}
+.drawer.open{display:block}
+.drawer .bk{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.drawer .pn{position:absolute;right:0;top:0;bottom:0;width:min(720px,100%);background:var(--bg);overflow-y:auto;padding:20px;box-shadow:-10px 0 30px rgba(0,0,0,.3)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.form .w2{grid-column:1/-1}
+.req::after{content:" *";color:var(--qh)}
+.sec{grid-column:1/-1;font-weight:600;font-size:14px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line);color:var(--ink)}
+.auto{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}
+.auto div{font-size:13px}.auto b{display:block;font-size:15px}
+.msg{padding:10px 12px;border-radius:8px;font-size:14px;margin:10px 0}
+.msg.err{background:color-mix(in srgb,var(--qh) 15%,transparent);color:var(--qh)}
+.msg.warn{background:color-mix(in srgb,var(--sd) 18%,transparent)}
+.msg.ok{background:color-mix(in srgb,var(--ht) 15%,transparent)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:80;display:none;max-width:90vw}
+.modal{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.5);display:none;place-items:center;padding:16px}
+.modal.open{display:grid}.modal .bx{background:var(--bg);border-radius:12px;padding:20px;max-width:440px;width:100%}
+.kb{display:grid;grid-template-columns:repeat(5,minmax(220px,1fr));gap:12px;overflow-x:auto}
+.kb .col{background:var(--card2);border-radius:10px;padding:10px;min-height:200px}
+.kb .it{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px;cursor:pointer;border-left:4px solid var(--c)}
+.gantt{position:relative}
+.gr{display:grid;grid-template-columns:minmax(120px,260px) minmax(0,1fr);align-items:center;border-bottom:1px solid var(--line);min-height:32px}
+.gr .lb{font-size:13px;padding:4px 8px 4px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.gr .tr{position:relative;height:32px}
+.gr .tr .pl{position:absolute;top:7px;height:10px;border-radius:3px;opacity:.55}
+.gr .tr .ac{position:absolute;top:19px;height:6px;border-radius:3px}
+.gh{position:relative;height:26px;font-size:12px;color:var(--mute)}.gh span{position:absolute;top:4px;border-left:1px solid var(--line);padding-left:4px;white-space:nowrap}
+.gr .tr .gn{position:absolute;top:0;bottom:0;border-left:2px solid var(--qh);z-index:1}
+.chk{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:4px 12px;font-size:14px;color:var(--ink);cursor:pointer;flex-direction:row!important}.chk input{width:auto;min-height:0}
+.gnow{position:absolute;top:0;bottom:0;border-left:2px solid var(--qh);z-index:2;pointer-events:none}
+.log{font-size:13px;border-left:2px solid var(--line);padding-left:12px;margin:4px 0}
+.ro{display:none;background:var(--acc);color:var(--accInk);padding:6px 20px;font-size:13px;text-align:center}
+.note{font-size:12px;color:var(--mute);margin-top:6px}
+@media(max-width:600px){main{padding:14px}.top{padding:10px 14px}.fbar .in{padding:8px 14px}.d0{margin-left:0;width:100%}table{font-size:13px}.kpi .v{font-size:24px}.cal button{min-height:46px;padding:4px}.cal button .c{font-size:14px}}
+@media(prefers-reduced-motion:no-preference){.drawer .pn{animation:sl .18s ease-out}@keyframes sl{from{transform:translateX(30px);opacity:.6}}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand"><span class="dots"><i style="background:#00C9C8"></i><i style="background:#C9A227"></i><i style="background:#E040FB"></i></span>PMO 2027</div>
+    <nav id="nav">
+      <a href="#tong-quan" data-v="tong-quan">Tổng quan</a>
+      <a href="#thang" data-v="thang">Tháng</a>
+      <a href="#hieu-qua" data-v="hieu-qua">Hiệu quả</a>
+      <a href="#cong-viec" data-v="cong-viec">Công việc</a>
+      <a href="#gantt" data-v="gantt">Gantt</a>
+      <a href="#phe-duyet" data-v="phe-duyet">Phê duyệt<span class="n" id="nApr" hidden></span></a>
+      <a href="#danh-muc" data-v="danh-muc">Danh mục &amp; Cài đặt</a>
+    </nav>
+    <label class="me">Bạn là <select id="meSel" aria-label="Chức danh của bạn"></select></label>
+  </div>
+  <div class="fbar"><div class="in">
+    <label>Năm <select id="fNam"></select></label>
+    <label>Tháng <select id="fThang"></select></label>
+    <label>Outlet <select id="fOutlet"></select></label>
+    <label>Bộ phận <select id="fBp"></select></label>
+    <span class="d0" id="d0"></span>
+  </div></div>
+  <div class="ro" id="ro">Bạn đang ở chế độ chỉ xem. Muốn cập nhật công việc, nhờ chủ trang chia sẻ quyền Contributor trở lên.</div>
+</header>
+<main id="main"><p class="muted">Đang tải dữ liệu…</p></main>
+<div class="drawer" id="drawer"><div class="bk" data-act="close"></div><div class="pn" id="pn"></div></div>
+<div class="modal" id="modal"><div class="bx" id="mbx"></div></div>
+<div class="toast" id="toast"></div>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

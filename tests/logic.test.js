@@ -1,0 +1,20 @@
+require('../logic.js'); const P=globalThis.PMO, cfg=JSON.parse(JSON.stringify(P.DEF)); const D0=P.dn('2026-12-20');
+const base={outlet:'KALÀ KALÀ',bp:'Marketing',nhom:'Sự kiện & Show',uu:'P2'};
+const T=(o)=>P.derive({...base,...o},cfg,D0); let ok=0,fail=0;
+const eq=(n,a,b)=>{const s=JSON.stringify(a)===JSON.stringify(b); s?ok++:fail++; console.log(s?'PASS':'FAIL',n,JSON.stringify(a),s?'':'!= '+JSON.stringify(b));};
+let d=T({bdkh:'2026-12-01',dlkh:'2026-12-15'}); eq(1,[d.sys,d.tre,d.co],['Quá hạn',5,'Quá hạn']);
+d=T({bdkh:'2026-12-10',dlkh:'2026-12-22'}); eq(2,[d.sys,d.co],['Đang xử lý','Sắp đến hạn']);
+d=T({bdkh:'2026-12-30',dlkh:'2027-01-10'}); eq(3,[d.sys,d.co],['Sắp triển khai','Bình thường']);
+d=T({bdkh:'2027-01-15',dlkh:'2027-01-30'}); eq(4,d.sys,'Chưa đến hạn');
+d=T({bdkh:'2026-12-01',dlkh:'2026-12-15',httt:'2026-12-14',tt:'Hoàn thành'}); eq(5,[d.sys,d.tre,d.dungHan,d.loi],['Hoàn thành đúng hạn',-1,1,'OK']);
+d=T({bdkh:'2026-12-01',dlkh:'2026-12-15',httt:'2026-12-18',tt:'Hoàn thành'}); eq(6,[d.sys,d.tre,d.dungHan],['Hoàn thành trễ',3,0]);
+d=T({bdkh:'2026-12-01',dlkh:'2026-12-15',tt:'Hủy'}); eq(7,[d.sys,d.tre],['Hủy',null]);
+d=T({bdkh:'2026-12-01',dlkh:'2026-12-25',tien:1,tt:'Đang xử lý'}); eq(8,d.loi,'LỖI LOGIC');
+const rows=[{bdkh:'2026-12-01',dlkh:'2026-12-10',httt:'2026-12-09',tt:'Hoàn thành'},{bdkh:'2026-12-01',dlkh:'2026-12-10',httt:'2026-12-08',tt:'Hoàn thành'},{bdkh:'2026-12-01',dlkh:'2026-12-10',httt:'2026-12-12',tt:'Hoàn thành'},{bdkh:'2026-12-01',dlkh:'2026-12-15',tien:0.5}].map(o=>{const t={...base,...o};return {t,d:P.derive(t,cfg,D0)}});
+const s=P.score(rows,cfg); // F=.5 E=.75 tienW=(1+1+1+.5)/4=.875 P1=1 NS=1 => 35*.5+25*.75+20*.875+10+10 = 17.5+18.75+17.5+20=73.75 -> 73.8 C
+eq(9,[s.F,s.E,s.tienW,s.P1,s.NS,s.L,s.M],[0.5,0.75,0.875,1,1,73.8,'C']);
+eq(10,P.nextCode('MKT','KALA',['MKT-KALA-0001'],2).code,'MKT-KALA-0003');
+d=T({bdkh:'2026-12-10',dlkh:'2026-12-05'}); eq('11 logic deadline<bd',d.loi,'LỖI LOGIC');
+d=T({bdkh:'',dlkh:'2026-12-05'}); eq('12 thiếu',d.loi,'THIẾU DỮ LIỆU');
+eq('13 kỳ T12/2026 cắt D0',P.kyRange('thang',2026,12,cfg,D0).map(P.ds),['2026-12-01','2026-12-20']);
+console.log(ok,'pass',fail,'fail');
