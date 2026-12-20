@@ -1,4 +1,4 @@
--- PMO 2027 – chạy 1 lần trong Supabase → SQL Editor
+-- PMO 2027 – Supabase tự chạy qua GitHub integration; chạy lại nhiều lần vẫn an toàn
 -- Mỗi tài liệu của app là 1 dòng: path = 'tasks/MKT-KALA-0001', 'config/main', 'seq/MKT-KALA'
 
 create table if not exists public.docs (
@@ -67,14 +67,19 @@ create or replace function public.next_seq(p_pair text, p_min int default 0) ret
 language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
-  if public.my_role() not in ('editor','admin') then raise exception 'not allowed' using errcode = '42501'; end if;
+  if coalesce(public.my_role(), '') not in ('editor','admin') then raise exception 'not allowed' using errcode = '42501'; end if;
   insert into public.docs(path, coll, data) values ('seq/' || p_pair, 'seq', jsonb_build_object('n', p_min + 1))
   on conflict (path) do update
     set data = jsonb_build_object('n', greatest((public.docs.data ->> 'n')::int, p_min) + 1), updated_at = now()
   returning (data ->> 'n')::int into n;
   return n;
 end $$;
+revoke execute on function public.next_seq(text, int) from public, anon;
 grant execute on function public.next_seq(text, int) to authenticated;
+revoke execute on function public.my_role() from public, anon;
+revoke execute on function public.my_cd() from public, anon;
+grant execute on function public.my_role() to authenticated;
+grant execute on function public.my_cd() to authenticated;
 
 -- Cập nhật trực tiếp cho mọi người đang mở app
 alter table public.docs replica identity full;

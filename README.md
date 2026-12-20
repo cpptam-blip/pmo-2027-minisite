@@ -34,8 +34,8 @@ App tự nhận ra đang chạy ở đâu: có `window.claude` thì dùng Claude
 Trang web: https://cpptam-blip.github.io/pmo-2027-minisite/ (GitHub Pages, nhánh `main`, thư mục gốc).
 
 Repo đã nối với Supabase qua GitHub integration. Mỗi lần đẩy lên `main`, Supabase tự chạy các file mới trong `supabase/migrations/` (cần bật **Deploy to production** trong Supabase → Project Settings → Integrations → GitHub, Working directory để `.`).
-- `20261220000000_pmo_init.sql`: bảng, phân quyền, hàm cấp mã CV.
-- `20261220000100_pmo_du_lieu_mau.sql`: 30 việc mẫu (xoá được bằng nút trong Cài đặt).
+- `20261220164222_pmo_init.sql`: bảng, phân quyền, hàm cấp mã CV.
+- `20261220164346_pmo_du_lieu_mau.sql`: 30 việc mẫu (xoá được bằng nút trong Cài đặt).
 - `supabase/seed.sql`: cùng dữ liệu mẫu, chỉ dùng cho nhánh thử (preview branch).
 
 Việc làm tay một lần:
