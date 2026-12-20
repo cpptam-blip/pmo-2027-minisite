@@ -15,15 +15,47 @@ Minisite quản lý dự án kiểu PMO, thay cho file Excel "PMO Dashboard 2027
 | `index.html` | Giao diện, CSS |
 | `logic.js` | Toàn bộ công thức (trạng thái hệ thống, số ngày trễ, cờ cảnh báo, kiểm tra dữ liệu, điểm hiệu quả, mã CV) – hàm thuần |
 | `app.js` | Các màn hình, form, nhập/xuất Excel, kết nối dữ liệu |
+| `db-supabase.js` | Lớp dữ liệu Supabase, cùng giao diện với `claude.use("db")` |
+| `config.js` | URL và anon key Supabase |
+| `supabase/schema.sql` | Bảng, phân quyền (RLS), hàm cấp mã CV |
+| `supabase/seed_du_lieu_mau.sql` | 30 việc mẫu cho Supabase |
+| `vendor/` | supabase-js 2.45.4 và SheetJS 0.18.5, để trang không phụ thuộc CDN |
 | `tests/logic.test.js` | 13 ca nghiệm thu: `node tests/logic.test.js` |
 | `scripts/seed_du_lieu_mau.js` | 30 việc mẫu (đánh dấu `sample: true`) |
 | `docs/PROMPT.md` | Prompt đặc tả gốc |
 
-## Chạy
-Bản hiện tại chạy như một Claude artifact: dữ liệu lưu qua `claude.use("db")` (collection `tasks/<Mã CV>`, `config/main`, `seq/<BP-OUTLET>`), xuất file qua `claude.use("downloads")`. Mở `index.html` ở nơi khác thì giao diện vẫn hiện nhưng báo không kết nối được dữ liệu.
+## Hai cách chạy
+1. **Trong Claude** (artifact): dữ liệu lưu qua `claude.use("db")`. Không cần cấu hình.
+2. **Tự host** (GitHub Pages + Supabase): đăng nhập bằng email, phân quyền thật theo vai trò ở tầng database.
 
-Muốn tự host: thay phần kết nối dữ liệu trong `app.js` (hàm `start`, `put`, `newCode`) bằng Supabase/Firebase. `logic.js` không phụ thuộc gì, dùng lại được nguyên vẹn.
+App tự nhận ra đang chạy ở đâu: có `window.claude` thì dùng Claude, không có thì dùng Supabase.
+
+## Cài bản tự host (khoảng 15 phút)
+1. Tạo project miễn phí tại https://supabase.com (chọn region Singapore).
+2. Vào **SQL Editor**, dán và chạy toàn bộ `supabase/schema.sql`.
+3. Vẫn trong SQL Editor, thêm tài khoản quản trị đầu tiên (đổi email):
+   ```sql
+   insert into public.members(email, role, chuc_danh) values ('email-cua-anh@congty.vn', 'admin', 'CEO');
+   ```
+4. (Tuỳ chọn) chạy `supabase/seed_du_lieu_mau.sql` để có 30 việc mẫu.
+5. Vào **Project Settings → API**, copy *Project URL* và *anon public key* dán vào `config.js`, commit lên nhánh `main`.
+6. Vào **Authentication → URL Configuration**, đặt *Site URL* là địa chỉ GitHub Pages của repo (ví dụ `https://<tài-khoản>.github.io/pmo-2027-minisite/`).
+7. Mỗi lần đẩy lên `main`, workflow `.github/workflows/pages.yml` chạy kiểm thử logic rồi tự đưa trang lên GitHub Pages.
+
+### Thêm người dùng
+Chạy trong SQL Editor (hoặc Table Editor → `members`):
+```sql
+insert into public.members(email, role, chuc_danh) values ('gm.kala@congty.vn', 'pic', 'GM KALÀ KALÀ');
+```
+| Vai trò | Quyền |
+|---|---|
+| `viewer` | Chỉ xem |
+| `pic` | Xem tất cả, chỉ sửa việc mà mình là PIC |
+| `editor` | Tạo, sửa, xoá mọi việc |
+| `admin` | Như editor, thêm sửa cài đặt, danh mục và danh sách thành viên |
+
+`chuc_danh` phải trùng đúng tên trong danh mục PIC / người phê duyệt. Người được giao duyệt (cột Người phê duyệt) sửa được việc đó để duyệt, trừ vai trò viewer.
 
 ## Giới hạn hiện tại
-- Ô "Bạn là" chỉ để lọc việc theo chức danh, chưa phải đăng nhập theo vai trò.
 - Chưa có nhắc việc qua email / Zalo.
+- Bản trong Claude không có đăng nhập theo vai trò (ô "Bạn là" chỉ để lọc).

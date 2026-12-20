@@ -3,6 +3,7 @@ const P = window.PMO;
 let CFG = JSON.parse(JSON.stringify(P.DEF));
 const TASKS = new Map();
 let db = null, usr = null, uid = null, canWrite = true, loaded = false, cfgLoaded = false;
+const SELF = !window.claude && !!window.PMO_SUPABASE; let SB = null, ME = null, GATE = false;
 const $ = id => document.getElementById(id);
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -61,6 +62,7 @@ addEventListener("hashchange", route);
 function go(v, patch) { Object.assign(st, patch || {}); if (location.hash.slice(1) !== v) location.hash = v; else render(); save(); }
 
 function render() {
+  if (SELF && !db && GATE) return;
   D0 = P.d0Of(CFG);
   fillBar();
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === st.view));
@@ -470,10 +472,12 @@ function addLog(t, msg) { t.log = (t.log || []).concat([{ at: Date.now(), by: st
 async function put(t) {
   t.updated = Date.now();
   try { await db.doc("tasks/" + t.id).set(t); return true; }
-  catch (e) { if (e && e.code === "invalid_argument") { canWrite = false; render(); } toast(e && e.code === "quota_exceeded" ? "Bộ nhớ dữ liệu đã đầy, không lưu được." : "Không lưu được (" + (e?.code || "lỗi") + "). Thử lại sau."); return false; }
+  catch (e) { if (e && e.code === "invalid_argument") { if (SELF) { toast("Bạn không có quyền sửa việc này."); return false; } canWrite = false; render(); } toast(e && e.code === "quota_exceeded" ? "Bộ nhớ dữ liệu đã đầy, không lưu được." : "Không lưu được (" + (e?.code || "lỗi") + "). Thử lại sau."); return false; }
 }
 async function newCode(bpMa, outMa) {
-  const pair = bpMa + "-" + outMa, ref = db.doc("seq/" + pair), holder = Math.random().toString(36).slice(2);
+  const pair = bpMa + "-" + outMa;
+  if (db.nextSeq) { const mx = P.nextCode(bpMa, outMa, [...TASKS.keys()], 0).n - 1; const n = await db.nextSeq(pair, mx); return pair + "-" + String(n).padStart(4, "0"); }
+  const ref = db.doc("seq/" + pair), holder = Math.random().toString(36).slice(2);
   for (let i = 0; i < 8; i++) {
     const r = await ref.acquire({ holder, ttlMs: 8000 });
     if (r.acquired) { const s = await ref.get(); const nc = P.nextCode(bpMa, outMa, [...TASKS.keys()], s.exists ? s.data().n : 0); await ref.set({ n: nc.n }); return nc.code; }
@@ -507,7 +511,7 @@ async function saveTask() {
 function closeDrawer() { $("drawer").classList.remove("open"); cur = null; }
 
 /* ---------- Excel ---------- */
-function loadXLSX() { return window.XLSX ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+function loadXLSX() { return window.XLSX ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = SELF ? "vendor/xlsx-0.18.5.full.min.js" : "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
 const ymd = v => { if (v instanceof Date && !isNaN(v)) return v.getFullYear() + "-" + String(v.getMonth() + 1).padStart(2, "0") + "-" + String(v.getDate()).padStart(2, "0"); if (typeof v === "string") { const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v.trim()); if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0"); if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10); } return ""; };
 let pending = [];
 async function readExcel(file) {
@@ -543,7 +547,8 @@ async function doImport() {
     try {
       t.id = t.oldId || await newCode(bm, om); if (!t.oldId) { /* ok */ }
       if (!t.oldId && TASKS.has(t.id)) continue;
-      if (t.oldId) { const pre = t.oldId.replace(/-\d{4}$/, ""); const s = await db.doc("seq/" + pre).get(); const n = +t.oldId.slice(-4); if (!s.exists || s.data().n < n) await db.doc("seq/" + pre).set({ n }); }
+      if (t.oldId && db.nextSeq) { /* mã cũ giữ nguyên; next_seq tự lấy max */ }
+      else if (t.oldId) { const pre = t.oldId.replace(/-\d{4}$/, ""); const s = await db.doc("seq/" + pre).get(); const n = +t.oldId.slice(-4); if (!s.exists || s.data().n < n) await db.doc("seq/" + pre).set({ n }); }
       t.tt = t.tt || "Chưa bắt đầu"; t.appr = ""; t.created = Date.now(); t.log = []; addLog(t, "Nhập từ Excel (sheet " + t.sheet + ")"); delete t.oldId; delete t.sheet;
       if (await put(t)) ok++;
       TASKS.set(t.id, t);
@@ -553,7 +558,7 @@ async function doImport() {
   $("xr").innerHTML = `<p class="msg ok">Đã nhập ${ok}/${list.length} việc.</p>`; pending = [];
 }
 async function exportX(rows, name) {
-  const dl = await window.claude?.use?.("downloads");
+  const dl = SELF ? { save: async ({ filename, data }) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); return { status: "saved" }; } } : await window.claude?.use?.("downloads");
   if (!dl) { toast("Trình xem này không cho tải file."); return; }
   try { await loadXLSX(); } catch (e) { toast("Không tải được thư viện Excel."); return; }
   const H = ["Mã CV", "Cấp công việc", "Mã cha", "Outlet", "Bộ phận chủ trì", "Bộ phận phối hợp", "Nhóm công việc", "Tên hạng mục công việc", "Kết quả đầu ra (Deliverable)", "KPI đo lường", "Ưu tiên", "Người phụ trách (PIC)", "Người phê duyệt", "Ngày bắt đầu KH", "Deadline KH", "Ngày bắt đầu TT", "Ngày hoàn thành TT", "% Tiến độ", "Trạng thái", "Ngân sách KH (VNĐ)", "Chi phí thực tế (VNĐ)", "Vướng mắc / Đề xuất", "Link tài liệu", "Trạng thái hệ thống", "Số ngày trễ", "Cờ cảnh báo", "Kiểm tra dữ liệu", "Phê duyệt", "Deadline gốc"];
@@ -593,6 +598,7 @@ document.addEventListener("click", async e => {
   else if (a === "saveCfg") { const { c, errs } = parseCfg(); if (errs.length) { $("cfgMsg").innerHTML = `<p class="msg err">${errs.map(esc).join("<br>")}</p>`; return; } try { await db.doc("config/main").set(c); CFG = c; $("cfgMsg").innerHTML = `<p class="msg ok">Đã lưu cài đặt.</p>`; render(); toast("Đã lưu cài đặt"); } catch (err) { $("cfgMsg").innerHTML = `<p class="msg err">Không lưu được (${esc(err?.code || "lỗi")}).</p>`; } }
   else if (a === "delSample") { const ids = [...TASKS.values()].filter(t => t.sample).map(t => t.id); ask(`<h2>Xoá ${ids.length} việc mẫu?</h2><p>Chỉ xoá các việc được đánh dấu là dữ liệu mẫu.</p>`, "Xoá việc mẫu", async () => { for (const id of ids) { try { await db.doc("tasks/" + id).delete(); } catch (err) {} } toast("Đã xoá dữ liệu mẫu"); }); }
   else if (a === "doImport") doImport();
+  else if (a === "logout" && SB) { await SB.auth.signOut(); location.reload(); }
   else if (a === "selftest") selftest();
 });
 document.addEventListener("input", e => {
@@ -610,15 +616,38 @@ document.addEventListener("change", e => {
 addEventListener("keydown", e => { if (e.key === "Escape") { if ($("modal").classList.contains("open")) $("modal").classList.remove("open"); else if (cur) closeDrawer(); } });
 addEventListener("claude:export", e => e.detail?.setRows?.("main table", cvRows().map(r => ({ "Mã CV": r.t.id, "Hạng mục": r.t.ten, "Outlet": r.t.outlet, "Bộ phận": r.t.bp, "PIC": r.t.pic, "Ưu tiên": r.t.uu, "Deadline": fD(r.t.dlkh), "Tiến độ": pc(r.d.tienHL), "Trạng thái": r.d.sys }))));
 
+/* ---------- Supabase (bản tự host) ---------- */
+async function connectSupabase() {
+  const C = window.PMO_CONFIG || {};
+  if (!C.SUPABASE_URL || !C.SUPABASE_ANON_KEY || !window.supabase) { GATE = true; $("main").innerHTML = `<div class="card"><h1>Chưa cấu hình dữ liệu</h1><p>Mở file <b>config.js</b> và điền SUPABASE_URL, SUPABASE_ANON_KEY theo hướng dẫn trong README.</p></div>`; return null; }
+  SB = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+  let { data: { session } } = await SB.auth.getSession();
+  if (!session) { GATE = true; loginScreen(); return null; }
+  const email = session.user.email;
+  const { data: m } = await SB.from("members").select("role,chuc_danh").eq("email", email).maybeSingle();
+  if (!m) { GATE = true; $("main").innerHTML = `<div class="card"><h1>Tài khoản chưa được cấp quyền</h1><p>${esc(email)} chưa có trong danh sách thành viên. Nhờ quản trị thêm email này vào bảng members.</p><button data-act="logout">Đăng xuất</button></div>`; return null; }
+  ME = { email, role: m.role, cd: m.chuc_danh || "" };
+  canWrite = m.role !== "viewer";
+  if (ME.cd) { st.me = ME.cd; lsSet("pmo.me", st.me); }
+  $("ro").textContent = "Tài khoản của bạn chỉ có quyền xem.";
+  document.querySelector(".me").insertAdjacentHTML("afterend", `<span class="me">${esc(email)} · ${esc({ viewer: "Chỉ xem", pic: "PIC", editor: "Biên tập", admin: "Quản trị" }[m.role] || m.role)} <button class="ghost" data-act="logout" style="color:#B9BECD;min-height:30px;padding:2px 8px">Đăng xuất</button></span>`);
+  return window.PMO_SUPABASE.make(SB);
+}
+function loginScreen() {
+  $("main").innerHTML = `<div class="card" style="max-width:440px;margin:40px auto"><h1>Đăng nhập PMO 2027</h1><p class="muted">Nhập email công việc, hệ thống gửi link đăng nhập vào hộp thư của bạn.</p><form id="lg" class="grid"><input id="lgEmail" type="email" required placeholder="ten@congty.vn" autocomplete="email"><button class="pri">Gửi link đăng nhập</button></form><div id="lgMsg"></div></div>`;
+  $("lg").addEventListener("submit", async e => { e.preventDefault(); const email = $("lgEmail").value.trim(); const { error } = await SB.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split("#")[0], shouldCreateUser: true } }); $("lgMsg").innerHTML = error ? `<p class="msg err">${esc(error.message)}</p>` : `<p class="msg ok">Đã gửi link tới ${esc(email)}. Mở email và bấm link để vào.</p>`; });
+}
+
 /* ---------- khởi động ---------- */
 function start(saved) {
   if (saved && saved.st) Object.assign(st, saved.st);
   route();
   const timer = setTimeout(() => { if (!loaded) { const m = $("ldmsg"); if (m) m.textContent = "Chưa kết nối được dữ liệu dùng chung. Dữ liệu sẽ hiện khi kết nối lại."; } }, 10000);
   (async () => {
-    db = await window.claude?.use?.("db");
+    if (SELF) { db = await connectSupabase(); if (!db) { clearTimeout(timer); return; } }
+    else db = await window.claude?.use?.("db");
     if (!db) { clearTimeout(timer); loaded = true; canWrite = false; $("main").insertAdjacentHTML("afterbegin", `<p class="msg err">Trình xem này không mở được dữ liệu dùng chung. Hãy đăng nhập claude.ai và mở trang từ link được chia sẻ.</p>`); return; }
-    usr = await window.claude.use("user");
+    usr = SELF ? null : await window.claude.use("user");
     if (usr) { try { const c = await usr.can("data.write"); if (c === false) canWrite = false; } catch (e) {} }
     db.doc("config/main").onSnapshot(s => { if (s.exists) { const c = s.data(); CFG = Object.assign(JSON.parse(JSON.stringify(P.DEF)), JSON.parse(JSON.stringify(c))); CFG.p = Object.assign({}, P.DEF.p, c.p || {}); } cfgLoaded = true; if (!cur) render(); }, () => {});
     db.collection("tasks").onSnapshot(s => {
