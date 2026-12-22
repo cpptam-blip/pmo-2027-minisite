@@ -58,6 +58,8 @@ insert into public.members(email, role, chuc_danh) values ('gm.kala@congty.vn', 
 | `editor` | Tạo, sửa, xoá mọi việc |
 | `admin` | Như editor, thêm sửa cài đặt, danh mục và danh sách thành viên |
 
+Cột `bo_phan` (tuỳ chọn) giới hạn theo bộ phận: ghi đúng tên bộ phận (VD `Marketing`, `Vận hành Outlet`) thì tài khoản editor/pic chỉ tạo và sửa được việc có Bộ phận chủ trì là bộ phận đó, việc của bộ phận khác chỉ xem. Để trống = không giới hạn. Admin luôn sửa được mọi việc; người được giao phê duyệt vẫn duyệt được việc của bộ phận khác.
+
 `chuc_danh` phải trùng đúng tên trong danh mục PIC / người phê duyệt. Người được giao duyệt (cột Người phê duyệt) sửa được việc đó để duyệt, trừ vai trò viewer.
 
 ## Giới hạn hiện tại

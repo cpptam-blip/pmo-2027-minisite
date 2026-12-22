@@ -391,7 +391,10 @@ function openTask(id, preset) {
   if (id && !t) return;
   const v = t ? JSON.parse(JSON.stringify(t)) : Object.assign({ cap: "Đầu việc", outlet: st.outlet || (st.cv.startsWith("o:") ? st.cv.slice(2) : ""), bp: st.bp || (st.cv.startsWith("bp:") ? st.cv.slice(3) : st.cv.startsWith("o:") ? "Vận hành Outlet" : ""), uu: "P3", tt: "Chưa bắt đầu", tien: 0, bpph: [] }, preset || {});
   cur = { id, v };
-  const ro = !canWrite, dis = ro ? " disabled" : "";
+  const lockBp = SELF && ME && ME.role !== "admin" && ME.bp;
+  if (!t && lockBp) v.bp = ME.bp;
+  const ro = !canEditT(t), dis = ro ? " disabled" : "";
+  const roBp = t && canWrite && ro && lockBp && t.bp !== ME.bp;
   const sel = (k, list, first) => `<select id="f_${k}"${dis}>${opts(list, v[k], first)}</select>`;
   const inp = (k, type, extra) => `<input id="f_${k}" type="${type}" value="${esc(v[k] ?? "")}"${extra || ""}${dis}>`;
   const ta = k => `<textarea id="f_${k}" rows="3"${dis}>${esc(v[k] ?? "")}</textarea>`;
@@ -399,11 +402,11 @@ function openTask(id, preset) {
   $("pn").innerHTML = `<div class="row"><h2 style="flex:1;margin:0;font-size:20px">${t ? esc(t.id) : "Thêm công việc"}</h2><button class="ghost" data-act="close" aria-label="Đóng">✕</button></div>
   ${t && t.appr ? `<p class="small"><span class="tag ${t.appr === "Đã duyệt" ? "s-ht" : t.appr === "Từ chối" ? "s-qh" : "s-sd"}">${esc(t.appr)}</span>${t.dlDX ? ` · xin dời deadline đến ${fD(t.dlDX)}` : ""}${t.dlGoc ? ` · deadline gốc ${fD(t.dlGoc)}` : ""}</p>` : ""}
   <div id="autoBox"></div><div id="fMsg"></div>
-  ${t && canWrite ? `<div class="row" style="margin-bottom:8px"><button data-act="doneToday">Hoàn thành hôm nay</button><button data-act="child">+ Việc con</button></div>` : ""}
+  ${roBp ? `<p class="msg">Việc của bộ phận <b>${esc(t.bp)}</b>. Tài khoản của bạn thuộc bộ phận <b>${esc(ME.bp)}</b> nên chỉ xem được.</p>` : ""}${t && !ro ? `<div class="row" style="margin-bottom:8px"><button data-act="doneToday">Hoàn thành hôm nay</button><button data-act="child">+ Việc con</button></div>` : ""}
   <div class="form">
     <label class="w2"><span class="req">Tên hạng mục công việc</span><input id="f_ten" maxlength="120" value="${esc(v.ten || "")}" placeholder="Bắt đầu bằng động từ, tối đa 120 ký tự"${dis}></label>
     <label><span class="req">Outlet</span>${sel("outlet", CFG.outlets.map(o => o.ten), "Chọn")}</label>
-    <label><span class="req">Bộ phận chủ trì</span>${sel("bp", CFG.bps.map(o => o.ten), "Chọn")}</label>
+    <label><span class="req">Bộ phận chủ trì</span>${lockBp && !ro ? `<select id="f_bp">${opts([ME.bp], v.bp)}</select>` : sel("bp", CFG.bps.map(o => o.ten), "Chọn")}</label>
     <label><span class="req">Nhóm công việc</span>${sel("nhom", CFG.nhoms, "Chọn")}</label>
     <label><span class="req">Ưu tiên</span>${sel("uu", CFG.uus.map(u => ({ v: u.ma, l: u.ma + " · " + u.mota })), "Chọn")}</label>
     <label>Cấp công việc${sel("cap", CFG.caps)}</label>
@@ -427,7 +430,7 @@ function openTask(id, preset) {
     <label class="w2">Link tài liệu (mỗi dòng một link)${ta("link")}</label>
   </div>
   ${(v.link || "").split(/\s+/).filter(u => /^https:\/\//.test(u)).map(u => `<div class="small"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></div>`).join("")}
-  ${canWrite ? `<div class="row" style="margin-top:16px;position:sticky;bottom:0;background:var(--bg);padding:10px 0"><button class="pri" data-act="saveTask">${t ? "Lưu thay đổi" : "Tạo công việc"}</button><button data-act="close">Đóng</button><span class="sp"></span>${t ? `<button class="dan" data-act="delTask">Xoá</button>` : ""}</div>` : ""}
+  ${!ro ? `<div class="row" style="margin-top:16px;position:sticky;bottom:0;background:var(--bg);padding:10px 0"><button class="pri" data-act="saveTask">${t ? "Lưu thay đổi" : "Tạo công việc"}</button><button data-act="close">Đóng</button><span class="sp"></span>${t ? `<button class="dan" data-act="delTask">Xoá</button>` : ""}</div>` : ""}
   ${t && t.log?.length ? `<div class="sec" style="border:0">Nhật ký thay đổi</div>${[...t.log].reverse().map(l => `<div class="log"><span class="muted">${esc(new Date(l.at).toLocaleString("vi-VN"))} · ${esc(l.by || "")}</span><br>${esc(l.msg)}</div>`).join("")}` : ""}`;
   $("drawer").classList.add("open");
   $("pn").oninput = $("pn").onchange = () => liveCheck();
@@ -467,6 +470,15 @@ function diff(a, b) {
   const ch = [];
   for (const k in FL) { const x = JSON.stringify(a[k] ?? ""), y = JSON.stringify(b[k] ?? ""); if (x !== y) { const s = v => k === "tien" ? pc(+v || 0) : /^(bdkh|dlkh|bdtt|httt)$/.test(k) ? fD(v) : Array.isArray(v) ? v.join(", ") : String(v ?? ""); ch.push(FL[k] + ": " + (s(a[k]) || "trống") + " → " + (s(b[k]) || "trống")); } }
   return ch;
+}
+function canEditT(t) {
+  if (!canWrite) return false;
+  if (!SELF || !ME || ME.role === "admin") return true;
+  const bpOk = !ME.bp || !t || t.bp === ME.bp;
+  if (t && ME.cd && t.duyet === ME.cd) return true;
+  if (ME.role === "editor") return bpOk;
+  if (ME.role === "pic") return !!t && t.pic === ME.cd && bpOk;
+  return false;
 }
 function addLog(t, msg) { t.log = (t.log || []).concat([{ at: Date.now(), by: st.me || "Không rõ chức danh", msg: msg.slice(0, 600) }]).slice(-60); }
 async function put(t) {
@@ -624,13 +636,13 @@ async function connectSupabase() {
   let { data: { session } } = await SB.auth.getSession();
   if (!session) { GATE = true; loginScreen(); return null; }
   const email = session.user.email;
-  const { data: m } = await SB.from("members").select("role,chuc_danh").eq("email", email).maybeSingle();
+  const { data: m } = await SB.from("members").select("*").eq("email", email).maybeSingle();
   if (!m) { GATE = true; $("main").innerHTML = `<div class="card"><h1>Tài khoản chưa được cấp quyền</h1><p>${esc(email)} chưa có trong danh sách thành viên. Nhờ quản trị thêm email này vào bảng members.</p><button data-act="logout">Đăng xuất</button></div>`; return null; }
-  ME = { email, role: m.role, cd: m.chuc_danh || "" };
+  ME = { email, role: m.role, cd: m.chuc_danh || "", bp: (m.bo_phan || "").trim() };
   canWrite = m.role !== "viewer";
   if (ME.cd) { st.me = ME.cd; lsSet("pmo.me", st.me); }
   $("ro").textContent = "Tài khoản của bạn chỉ có quyền xem.";
-  document.querySelector(".me").insertAdjacentHTML("afterend", `<span class="me">${esc(email)} · ${esc({ viewer: "Chỉ xem", pic: "PIC", editor: "Biên tập", admin: "Quản trị" }[m.role] || m.role)} <button class="ghost" data-act="logout" style="color:#B9BECD;min-height:30px;padding:2px 8px">Đăng xuất</button></span>`);
+  document.querySelector(".me").insertAdjacentHTML("afterend", `<span class="me">${esc(email)} · ${esc({ viewer: "Chỉ xem", pic: "PIC", editor: "Biên tập", admin: "Quản trị" }[m.role] || m.role)}${ME.bp && m.role !== "admin" ? " · " + esc(ME.bp) : ""} <button class="ghost" data-act="logout" style="color:#B9BECD;min-height:30px;padding:2px 8px">Đăng xuất</button></span>`);
   return window.PMO_SUPABASE.make(SB);
 }
 function loginScreen() {
