@@ -402,7 +402,7 @@ function openTask(id, preset) {
   $("pn").innerHTML = `<div class="row"><h2 style="flex:1;margin:0;font-size:20px">${t ? esc(t.id) : "Thêm công việc"}</h2><button class="ghost" data-act="close" aria-label="Đóng">✕</button></div>
   ${t && t.appr ? `<p class="small"><span class="tag ${t.appr === "Đã duyệt" ? "s-ht" : t.appr === "Từ chối" ? "s-qh" : "s-sd"}">${esc(t.appr)}</span>${t.dlDX ? ` · xin dời deadline đến ${fD(t.dlDX)}` : ""}${t.dlGoc ? ` · deadline gốc ${fD(t.dlGoc)}` : ""}</p>` : ""}
   <div id="autoBox"></div><div id="fMsg"></div>
-  ${roBp ? `<p class="msg">Việc của bộ phận <b>${esc(t.bp)}</b>. Tài khoản của bạn thuộc bộ phận <b>${esc(ME.bp)}</b> nên chỉ xem được.</p>` : ""}${t && !ro ? `<div class="row" style="margin-bottom:8px"><button data-act="doneToday">Hoàn thành hôm nay</button><button data-act="child">+ Việc con</button></div>` : ""}
+  ${roBp ? `<p class="msg">Việc của bộ phận <b>${esc(t.bp)}</b>. Tài khoản của bạn thuộc bộ phận <b>${esc(ME.bp)}</b> nên chỉ xem được.${CFG.bps.some(b => b.ten === ME.bp) ? "" : ` <b>Lưu ý:</b> "${esc(ME.bp)}" không khớp tên bộ phận nào trong danh mục, nhờ quản trị sửa cột bo_phan trong bảng members cho đúng.`}</p>` : ""}${t && !ro ? `<div class="row" style="margin-bottom:8px"><button data-act="doneToday">Hoàn thành hôm nay</button><button data-act="child">+ Việc con</button></div>` : ""}
   <div class="form">
     <label class="w2"><span class="req">Tên hạng mục công việc</span><input id="f_ten" maxlength="120" value="${esc(v.ten || "")}" placeholder="Bắt đầu bằng động từ, tối đa 120 ký tự"${dis}></label>
     <label><span class="req">Outlet</span>${sel("outlet", CFG.outlets.map(o => o.ten), "Chọn")}</label>
