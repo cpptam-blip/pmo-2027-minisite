@@ -46,21 +46,12 @@ Việc làm tay một lần:
 2. Supabase → **Project Settings → API**: copy *Project URL* và *anon public key* dán vào `config.js`, đẩy lên `main`.
 3. Supabase → **Authentication → URL Configuration**: *Site URL* = `https://cpptam-blip.github.io/pmo-2027-minisite/`.
 
-### Thêm người dùng
-Chạy trong SQL Editor (hoặc Table Editor → `members`):
-```sql
-insert into public.members(email, role, chuc_danh) values ('gm.kala@congty.vn', 'pic', 'GM KALÀ KALÀ');
-```
-| Vai trò | Quyền |
-|---|---|
-| `viewer` | Chỉ xem |
-| `pic` | Xem tất cả, chỉ sửa việc mà mình là PIC |
-| `editor` | Tạo, sửa, xoá mọi việc |
-| `admin` | Như editor, thêm sửa cài đặt, danh mục và danh sách thành viên |
+### Người dùng và vai trò
+Trong app: **Danh mục & Cài đặt → Người dùng / Vai trò** (cần quyền "Người dùng và vai trò"). Mỗi vai trò có danh sách quyền và danh sách outlet được tạo, sửa việc. Người dùng có thể giới hạn thêm theo bộ phận; `chuc_danh` dùng để nhận việc mình là PIC hoặc người phê duyệt. Quyền được kiểm tra ở database (RLS, bảng `members` và `app_roles`).
 
-Cột `bo_phan` (tuỳ chọn) giới hạn theo bộ phận: ghi đúng tên bộ phận (VD `Marketing`, `Vận hành Outlet`) thì tài khoản editor/pic chỉ tạo và sửa được việc có Bộ phận chủ trì là bộ phận đó, việc của bộ phận khác chỉ xem. Để trống = không giới hạn. Admin luôn sửa được mọi việc; người được giao phê duyệt vẫn duyệt được việc của bộ phận khác.
+Đăng nhập bằng mật khẩu, hoặc link qua email cho lần đầu. Dịch vụ email có sẵn của Supabase chỉ gửi 2 email mỗi giờ; dùng cho cả team cần cấu hình SMTP riêng.
 
-`chuc_danh` phải trùng đúng tên trong danh mục PIC / người phê duyệt. Người được giao duyệt (cột Người phê duyệt) sửa được việc đó để duyệt, trừ vai trò viewer.
+`access.js` (đăng nhập, người dùng, vai trò) dùng chung với repo `roster-fnb`: sửa ở một nơi thì chép sang nơi còn lại. Các file migration `rev_*` thuộc app `doanh-thu-outlet`, để ở đây vì chung một dự án Supabase. Kiểm thử phân quyền: `tests/db_quyen_test.sql`.
 
 ## Giới hạn hiện tại
 - Chưa có nhắc việc qua email / Zalo.

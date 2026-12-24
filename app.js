@@ -3,7 +3,11 @@ const P = window.PMO;
 let CFG = JSON.parse(JSON.stringify(P.DEF));
 const TASKS = new Map();
 let db = null, usr = null, uid = null, canWrite = true, loaded = false, cfgLoaded = false;
-const SELF = !window.claude && !!window.PMO_SUPABASE; let SB = null, ME = null, GATE = false;
+const SELF = !window.claude && !!window.PMO_SUPABASE; let SB = null, ME = null, GATE = false, cfgTab = "danh-muc";
+const PERMS = { view: "Xem công việc", create: "Thêm việc, nhập Excel", edit: "Sửa mọi việc", edit_own: "Sửa việc mình phụ trách", approve: "Phê duyệt việc được giao", delete: "Xoá việc", settings: "Sửa tham số và danh mục", users: "Người dùng và vai trò" };
+const can = p => canWrite && (!SELF || !!ME && ME.perms.includes(p));
+const outOk = o => !SELF || !!ME && (ME.outs.includes("*") || ME.outs.includes(o));
+const myOuts = () => CFG.outlets.map(o => o.ten).filter(outOk);
 const $ = id => document.getElementById(id);
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -63,15 +67,19 @@ function go(v, patch) { Object.assign(st, patch || {}); if (location.hash.slice(
 
 function render() {
   if (SELF && !db && GATE) return;
+  document.body.classList.remove("gate");
+  if (st.view === "danh-muc" && $("axs") && $("axs").dataset.tab === cfgTab) return fillBar(); // dữ liệu việc đổi thì không vẽ lại bảng đang sửa
   D0 = P.d0Of(CFG);
   fillBar();
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === st.view));
+  if (render.v !== st.view) { render.v = st.view; const a = document.querySelector("#nav a.on"); if (a) $("nav").scrollLeft = a.offsetLeft - 60; }
   const pend = [...TASKS.values()].filter(t => (t.appr || "").startsWith("Chờ") && (!st.me || t.duyet === st.me)).length;
   $("nApr").hidden = !pend; $("nApr").textContent = pend;
   $("ro").style.display = canWrite ? "none" : "block";
   const f = document.activeElement, fid = f && f.id && $("main").contains(f) ? f.id : null, sel = fid && f.selectionStart;
   const v = { "tong-quan": vTong, "thang": vThang, "hieu-qua": vHQ, "cong-viec": vCV, "gantt": vGantt, "phe-duyet": vApr, "danh-muc": vCfg }[st.view];
   $("main").innerHTML = (!loaded ? `<p class="msg warn" id="ldmsg">Đang tải dữ liệu dùng chung…</p>` : "") + v();
+  if ($("axs")) { $("axs").dataset.tab = cfgTab; ACCESS.settings($("axs"), cfgTab, { sb: SB, app: "pmo", table: "members", me: ME.email, role: ME.role, perms: PERMS, outlets: CFG.outlets.map(o => o.ten), toast, fields: [{ k: "chuc_danh", label: "Chức danh", options: () => [...new Set([...CFG.duyets, ...CFG.pics.map(o => o.ten)])] }, { k: "bo_phan", label: "Bộ phận", empty: "Tất cả", options: () => CFG.bps.map(b => b.ten) }] }); }
   if (fid && $(fid)) { $(fid).focus(); try { $(fid).setSelectionRange(sel, sel); } catch (e) {} }
 }
 
@@ -88,7 +96,7 @@ function list(rs, cols, emptyMsg) {
   return `<div class="scroll"><table><thead><tr>${cols.map(c => `<th${c === "tre" ? ' class="n"' : ""}>${C[c][0]}</th>`).join("")}</tr></thead><tbody>${rs.map(r => `<tr class="click" data-open="${esc(r.t.id)}">${cols.map(c => `<td${c === "tre" ? ' class="n"' : ""}>${C[c][1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 function emptyAll() {
-  return `<div class="card empty"><h2>Chưa có công việc nào</h2><p>Thêm việc đầu tiên, hoặc nhập từ file Excel PMO Dashboard ở mục Danh mục &amp; Cài đặt.</p><div class="row" style="justify-content:center">${canWrite ? `<button class="pri" data-act="new">+ Thêm việc</button><button data-go="danh-muc">Nhập Excel</button>` : ""}</div></div>`;
+  return `<div class="card empty"><h2>Chưa có công việc nào</h2><p>Thêm việc đầu tiên, hoặc nhập từ file Excel PMO Dashboard ở mục Danh mục &amp; Cài đặt.</p><div class="row" style="justify-content:center">${can("create") ? `<button class="pri" data-act="new">+ Thêm việc</button><button data-go="danh-muc">Nhập Excel</button>` : ""}</div></div>`;
 }
 
 /* ---------- TỔNG QUAN ---------- */
@@ -265,7 +273,7 @@ function vCV() {
     const show = rs.slice(0, st.lim);
     body = rs.length ? `<div class="scroll card" style="padding:0"><table><thead><tr><th>Mã CV</th><th>Hạng mục công việc</th><th>Outlet</th><th>Bộ phận</th><th>PIC</th><th>ƯT</th><th>BĐ KH</th><th>Deadline</th><th style="min-width:130px">Tiến độ</th><th>Trạng thái</th><th>Cờ</th><th>Kiểm tra</th></tr></thead><tbody>${show.map(r => `<tr class="click" data-open="${esc(r.t.id)}"><td style="white-space:nowrap"><b>${esc(r.t.id)}</b></td><td style="padding-left:${8 + r.dp * 18}px;min-width:220px">${r.dp ? '<span class="muted">└ </span>' : ""}${esc(r.t.ten)}${(r.t.appr || "").startsWith("Chờ") ? ` <span class="tag s-sd">${esc(r.t.appr)}</span>` : ""}</td><td>${ochip(r.t.outlet)}</td><td>${esc(r.t.bp)}</td><td>${esc(r.t.pic)}</td><td>${esc(r.t.uu)}</td><td style="white-space:nowrap">${fD(r.t.bdkh)}</td><td style="white-space:nowrap">${fD(r.t.dlkh)}</td><td><div class="pr"><div class="bar" style="flex:1"><i style="width:${Math.round(r.d.tienHL * 100)}%"></i></div><span>${pc(r.d.tienHL)}</span></div></td><td><span class="tag ${sysCls(r.d.sys)}">${esc(r.d.sys)}</span></td><td class="${coCls(r.d.co)}" style="white-space:nowrap">${r.d.co === "Bình thường" ? "" : esc(r.d.co)}${r.d.tre > 0 ? " · " + r.d.tre + "n" : ""}</td><td>${r.d.loi === "OK" ? '<span class="s-ht">✓</span>' : `<span class="tag s-qh">${esc(r.d.loi)}</span>`}</td></tr>`).join("")}</tbody></table></div>${rs.length > st.lim ? `<div class="row" style="justify-content:center"><button data-act="more">Xem thêm ${Math.min(300, rs.length - st.lim)} việc</button></div>` : ""}` : `<div class="card empty">Không có việc khớp bộ lọc.</div>`;
   }
-  return `<div class="row"><h1 style="flex:1">Công việc</h1>${canWrite ? `<button class="pri" data-act="new">+ Thêm việc</button>` : ""}<button data-act="export">Xuất Excel</button></div>
+  return `<div class="row"><h1 style="flex:1">Công việc</h1>${can("create") ? `<button class="pri" data-act="new">+ Thêm việc</button>` : ""}<button data-act="export">Xuất Excel</button></div>
   <p class="sub">Số việc: ${rs.length} · Dòng lỗi: <b class="${err ? "s-qh" : ""}">${err}</b>${(st.cv === "me" || st.cv === "duyet") && !st.me ? " · Chọn chức danh của bạn ở góc trên để lọc." : ""}</p>
   <div class="tabs">${tabs.map(([v, l]) => `<button data-cv="${esc(v)}" class="${st.cv === v ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
   <div class="row" style="margin-bottom:12px"><input id="q" placeholder="Tìm mã, tên, PIC, vướng mắc…" value="${esc(st.q)}" style="max-width:320px"><select id="cvSys" style="width:auto">${opts(sysF, st.cvSys, "Mọi trạng thái")}</select><select id="cvUu" style="width:auto">${opts(CFG.uus.map(u => ({ v: u.ma, l: u.ma + " · " + u.mota })), st.cvUu, "Mọi ưu tiên")}</select><span class="sp"></span><div class="tabs" style="margin:0"><button data-mode="bang" class="${st.mode !== "kanban" ? "on" : ""}">Bảng</button><button data-mode="kanban" class="${st.mode === "kanban" ? "on" : ""}">Kanban</button></div></div>
@@ -298,7 +306,7 @@ function vApr() {
   rs.sort(sortCode);
   return `<h1>${rs.length ? rs.length + " việc chờ phê duyệt" : "Không có việc chờ duyệt"}</h1><p class="sub">${st.me ? `Đang xem với chức danh <b>${esc(st.me)}</b>.` : "Chọn chức danh của bạn ở góc trên để xem đúng hàng chờ của mình."} <label class="small"><input type="checkbox" id="aprMine" style="width:auto;min-height:0" ${st.aprMine ? "checked" : ""}> Chỉ việc giao cho tôi duyệt</label></p>
   ${rs.map(r => `<div class="card" style="border-left:4px solid ${esc(ocol(r.t.outlet))}"><div class="row"><b>${esc(r.t.id)}</b><span class="tag s-sd">${esc(r.t.appr)}</span><span class="muted small">Người duyệt: ${esc(r.t.duyet)}</span></div><div style="font-size:17px;margin:6px 0">${esc(r.t.ten)}</div><div class="small muted">${esc(r.t.outlet)} · ${esc(r.t.bp)} · PIC ${esc(r.t.pic || "–")} · ${esc(r.t.uu)} · KH ${fD(r.t.bdkh)} → ${fD(r.t.dlkh)}${r.t.dlDX ? ` · <b class="s-sd">xin dời đến ${fD(r.t.dlDX)}</b>` : ""}${r.t.lyDo ? " · lý do: " + esc(r.t.lyDo) : ""}</div>
-  ${canWrite ? `<div class="row" style="margin-top:10px"><input id="ly_${esc(r.t.id)}" placeholder="Ghi chú (bắt buộc khi từ chối)" style="max-width:360px"><button class="pri" data-apr="ok" data-id="${esc(r.t.id)}">Duyệt</button><button class="dan" data-apr="no" data-id="${esc(r.t.id)}">Từ chối</button><button class="ghost" data-open="${esc(r.t.id)}">Xem chi tiết</button></div>` : ""}</div>`).join("")}`;
+  ${canAprT(r.t) ? `<div class="row" style="margin-top:10px"><input id="ly_${esc(r.t.id)}" placeholder="Ghi chú (bắt buộc khi từ chối)" style="max-width:360px"><button class="pri" data-apr="ok" data-id="${esc(r.t.id)}">Duyệt</button><button class="dan" data-apr="no" data-id="${esc(r.t.id)}">Từ chối</button><button class="ghost" data-open="${esc(r.t.id)}">Xem chi tiết</button></div>` : ""}</div>`).join("")}`;
 }
 async function approve(id, ok) {
   const t0 = TASKS.get(id); if (!t0) return; const note = ($("ly_" + id)?.value || "").trim();
@@ -315,10 +323,12 @@ async function approve(id, ok) {
 
 /* ---------- CÀI ĐẶT ---------- */
 function vCfg() {
-  const p = CFG.p, dis = canWrite ? "" : " disabled";
+  const p = CFG.p, dis = can("settings") ? "" : " disabled";
+  const tabs = SELF && can("users") ? `<div class="tabs">${[["danh-muc", "Danh mục"], ["users", "Người dùng"], ["roles", "Vai trò"]].map(([k, l]) => `<button data-cfgtab="${k}" class="${k === cfgTab ? "on" : ""}">${l}</button>`).join("")}</div>` : "";
+  if (tabs && cfgTab !== "danh-muc") return `<h1>Danh mục &amp; cài đặt</h1>${tabs}<div id="axs"></div>`;
   const ta = (id, v, h) => `<label class="w2">${h}<textarea id="${id}" rows="6"${dis}>${esc(v)}</textarea></label>`;
   const nSample = [...TASKS.values()].filter(t => t.sample).length;
-  return `<h1>Danh mục &amp; cài đặt</h1><p class="sub">Thay đổi ở đây áp dụng cho mọi người dùng ngay khi lưu.</p>
+  return `<h1>Danh mục &amp; cài đặt</h1><p class="sub">Thay đổi ở đây áp dụng cho mọi người dùng ngay khi lưu.</p>${tabs}
   <div class="card"><h2>Tham số hệ thống</h2><div class="form">
     <label>Ngày bắt đầu kỳ báo cáo<input type="date" id="p_batDau" value="${esc(p.batDau)}"${dis}></label>
     <label>Ngày kết thúc kỳ báo cáo<input type="date" id="p_ketThuc" value="${esc(p.ketThuc)}"${dis}></label>
@@ -338,9 +348,9 @@ function vCfg() {
     ${ta("c_duyet", CFG.duyets.join("\n"), "Người phê duyệt")}
   </div></div>
   <div id="cfgMsg"></div>
-  ${canWrite ? `<div class="row"><button class="pri" data-act="saveCfg">Lưu cài đặt</button></div>` : ""}
-  <div class="card" style="margin-top:16px"><h2>Nhập từ Excel</h2><p class="small muted">Chọn file PMO Dashboard (ver11 hoặc cùng cấu trúc). App đọc 12 sheet NL_, dòng 6 trở đi, cột B–W. Việc trùng Mã CV đã có sẽ bỏ qua.</p>${canWrite ? `<input type="file" id="xf" accept=".xlsx,.xlsm" style="max-width:420px">` : ""}<div id="xr"></div></div>
-  <div class="card"><h2>Xuất và dọn dữ liệu</h2><div class="row"><button data-act="exportAll">Xuất toàn bộ ra Excel</button>${canWrite && nSample ? `<button class="dan" data-act="delSample">Xoá ${nSample} việc mẫu</button>` : ""}</div></div>
+  ${can("settings") ? `<div class="row"><button class="pri" data-act="saveCfg">Lưu cài đặt</button></div>` : ""}
+  <div class="card" style="margin-top:16px"><h2>Nhập từ Excel</h2><p class="small muted">Chọn file PMO Dashboard (ver11 hoặc cùng cấu trúc). App đọc 12 sheet NL_, dòng 6 trở đi, cột B–W. Việc trùng Mã CV đã có sẽ bỏ qua.</p>${can("create") ? `<input type="file" id="xf" accept=".xlsx,.xlsm" style="max-width:420px">` : ""}<div id="xr"></div></div>
+  <div class="card"><h2>Xuất và dọn dữ liệu</h2><div class="row"><button data-act="exportAll">Xuất toàn bộ ra Excel</button>${can("delete") && nSample ? `<button class="dan" data-act="delSample">Xoá ${nSample} việc mẫu</button>` : ""}</div></div>
   <div class="card"><h2>Kiểm thử logic</h2><p class="small muted">Chạy 13 ca nghiệm thu với ngày mốc giả lập 20/12/2026, không đụng dữ liệu thật.</p><button data-act="selftest">Chạy kiểm thử</button><div id="stR"></div></div>`;
 }
 function parseCfg() {
@@ -391,8 +401,9 @@ function openTask(id, preset) {
   if (id && !t) return;
   const v = t ? JSON.parse(JSON.stringify(t)) : Object.assign({ cap: "Đầu việc", outlet: st.outlet || (st.cv.startsWith("o:") ? st.cv.slice(2) : ""), bp: st.bp || (st.cv.startsWith("bp:") ? st.cv.slice(3) : st.cv.startsWith("o:") ? "Vận hành Outlet" : ""), uu: "P3", tt: "Chưa bắt đầu", tien: 0, bpph: [] }, preset || {});
   cur = { id, v };
-  const lockBp = SELF && ME && ME.role !== "admin" && ME.bp;
+  const lockBp = SELF && ME && ME.bp;
   if (!t && lockBp) v.bp = ME.bp;
+  if (!t && !outOk(v.outlet)) v.outlet = myOuts().length === 1 ? myOuts()[0] : "";
   const ro = !canEditT(t), dis = ro ? " disabled" : "";
   const roBp = t && canWrite && ro && lockBp && t.bp !== ME.bp;
   const sel = (k, list, first) => `<select id="f_${k}"${dis}>${opts(list, v[k], first)}</select>`;
@@ -402,10 +413,10 @@ function openTask(id, preset) {
   $("pn").innerHTML = `<div class="row"><h2 style="flex:1;margin:0;font-size:20px">${t ? esc(t.id) : "Thêm công việc"}</h2><button class="ghost" data-act="close" aria-label="Đóng">✕</button></div>
   ${t && t.appr ? `<p class="small"><span class="tag ${t.appr === "Đã duyệt" ? "s-ht" : t.appr === "Từ chối" ? "s-qh" : "s-sd"}">${esc(t.appr)}</span>${t.dlDX ? ` · xin dời deadline đến ${fD(t.dlDX)}` : ""}${t.dlGoc ? ` · deadline gốc ${fD(t.dlGoc)}` : ""}</p>` : ""}
   <div id="autoBox"></div><div id="fMsg"></div>
-  ${roBp ? `<p class="msg">Việc của bộ phận <b>${esc(t.bp)}</b>. Tài khoản của bạn thuộc bộ phận <b>${esc(ME.bp)}</b> nên chỉ xem được.${CFG.bps.some(b => b.ten === ME.bp) ? "" : ` <b>Lưu ý:</b> "${esc(ME.bp)}" không khớp tên bộ phận nào trong danh mục, nhờ quản trị sửa cột bo_phan trong bảng members cho đúng.`}</p>` : ""}${t && !ro ? `<div class="row" style="margin-bottom:8px"><button data-act="doneToday">Hoàn thành hôm nay</button><button data-act="child">+ Việc con</button></div>` : ""}
+  ${roBp ? `<p class="msg">Việc của bộ phận <b>${esc(t.bp)}</b>. Tài khoản của bạn thuộc bộ phận <b>${esc(ME.bp)}</b> nên chỉ xem được.${CFG.bps.some(b => b.ten === ME.bp) ? "" : ` <b>Lưu ý:</b> "${esc(ME.bp)}" không khớp tên bộ phận nào trong danh mục, nhờ quản trị sửa ở Cài đặt, tab Người dùng.`}</p>` : t && canWrite && !outOk(t.outlet) ? `<p class="msg">Việc của outlet <b>${esc(t.outlet)}</b>. Vai trò <b>${esc(ME.roleName)}</b> chỉ xem được.</p>` : ""}${t && !ro ? `<div class="row" style="margin-bottom:8px"><button data-act="doneToday">Hoàn thành hôm nay</button>${can("create") ? `<button data-act="child">+ Việc con</button>` : ""}</div>` : ""}
   <div class="form">
     <label class="w2"><span class="req">Tên hạng mục công việc</span><input id="f_ten" maxlength="120" value="${esc(v.ten || "")}" placeholder="Bắt đầu bằng động từ, tối đa 120 ký tự"${dis}></label>
-    <label><span class="req">Outlet</span>${sel("outlet", CFG.outlets.map(o => o.ten), "Chọn")}</label>
+    <label><span class="req">Outlet</span>${sel("outlet", ro ? CFG.outlets.map(o => o.ten) : myOuts(), "Chọn")}</label>
     <label><span class="req">Bộ phận chủ trì</span>${lockBp && !ro ? `<select id="f_bp">${opts([ME.bp], v.bp)}</select>` : sel("bp", CFG.bps.map(o => o.ten), "Chọn")}</label>
     <label><span class="req">Nhóm công việc</span>${sel("nhom", CFG.nhoms, "Chọn")}</label>
     <label><span class="req">Ưu tiên</span>${sel("uu", CFG.uus.map(u => ({ v: u.ma, l: u.ma + " · " + u.mota })), "Chọn")}</label>
@@ -430,7 +441,7 @@ function openTask(id, preset) {
     <label class="w2">Link tài liệu (mỗi dòng một link)${ta("link")}</label>
   </div>
   ${(v.link || "").split(/\s+/).filter(u => /^https:\/\//.test(u)).map(u => `<div class="small"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></div>`).join("")}
-  ${!ro ? `<div class="row" style="margin-top:16px;position:sticky;bottom:0;background:var(--bg);padding:10px 0"><button class="pri" data-act="saveTask">${t ? "Lưu thay đổi" : "Tạo công việc"}</button><button data-act="close">Đóng</button><span class="sp"></span>${t ? `<button class="dan" data-act="delTask">Xoá</button>` : ""}</div>` : ""}
+  ${!ro ? `<div class="row" style="margin-top:16px;position:sticky;bottom:0;background:var(--bg);padding:10px 0"><button class="pri" data-act="saveTask">${t ? "Lưu thay đổi" : "Tạo công việc"}</button><button data-act="close">Đóng</button><span class="sp"></span>${t && canDelT(t) ? `<button class="dan" data-act="delTask">Xoá</button>` : ""}</div>` : ""}
   ${t && t.log?.length ? `<div class="sec" style="border:0">Nhật ký thay đổi</div>${[...t.log].reverse().map(l => `<div class="log"><span class="muted">${esc(new Date(l.at).toLocaleString("vi-VN"))} · ${esc(l.by || "")}</span><br>${esc(l.msg)}</div>`).join("")}` : ""}`;
   $("drawer").classList.add("open");
   $("pn").oninput = $("pn").onchange = () => liveCheck();
@@ -473,13 +484,14 @@ function diff(a, b) {
 }
 function canEditT(t) {
   if (!canWrite) return false;
-  if (!SELF || !ME || ME.role === "admin") return true;
-  const bpOk = !ME.bp || !t || t.bp === ME.bp;
-  if (t && ME.cd && t.duyet === ME.cd) return true;
-  if (ME.role === "editor") return bpOk;
-  if (ME.role === "pic") return !!t && t.pic === ME.cd && bpOk;
-  return false;
+  if (!SELF) return true;
+  if (!t) return can("create");
+  if (!outOk(t.outlet)) return false;
+  if (canAprT(t)) return true;
+  return (can("edit") || can("edit_own") && !!ME.cd && t.pic === ME.cd) && (!ME.bp || t.bp === ME.bp);
 }
+function canAprT(t) { return !SELF ? canWrite : can("approve") && outOk(t.outlet) && !!ME.cd && t.duyet === ME.cd || can("edit") && outOk(t.outlet) && (!ME.bp || t.bp === ME.bp); }
+function canDelT(t) { return !SELF ? canWrite : can("delete") && outOk(t.outlet) && (!ME.bp || t.bp === ME.bp); }
 function addLog(t, msg) { t.log = (t.log || []).concat([{ at: Date.now(), by: st.me || "Không rõ chức danh", msg: msg.slice(0, 600) }]).slice(-60); }
 async function put(t) {
   t.updated = Date.now();
@@ -552,7 +564,7 @@ async function readExcel(file) {
   $("xr").innerHTML = pending.length ? `<p class="msg ok">Tìm thấy ${pending.length} việc (${esc(per.join(" · "))}).${dup ? " " + dup + " việc trùng mã đã có sẽ bỏ qua." : ""}${bad ? ` ${bad} việc thiếu hoặc sai dữ liệu vẫn được nhập và sẽ hiện ở tab "Có lỗi dữ liệu".` : ""}</p><button class="pri" data-act="doImport">Nhập ${pending.length - dup} việc</button>` : `<p class="msg warn">Không thấy dòng dữ liệu nào trong các sheet NL_.</p>`;
 }
 async function doImport() {
-  const list = pending.filter(t => !(t.oldId && TASKS.has(t.oldId))); let ok = 0;
+  const list = pending.filter(t => !(t.oldId && TASKS.has(t.oldId)) && outOk(t.outlet) && (!ME?.bp || t.bp === ME.bp)); let ok = 0;
   const btn = document.querySelector('[data-act="doImport"]'); if (btn) btn.disabled = true;
   for (const t of list) {
     const bm = CFG.bps.find(b => b.ten === t.bp)?.ma || "XXX", om = CFG.outlets.find(o => o.ten === t.outlet)?.ma || "XXX";
@@ -584,7 +596,7 @@ async function exportX(rows, name) {
 
 /* ---------- sự kiện ---------- */
 document.addEventListener("click", async e => {
-  const el = e.target.closest("[data-open],[data-act],[data-go],[data-kpi],[data-flt],[data-cv],[data-mode],[data-day],[data-cell],[data-apr]");
+  const el = e.target.closest("[data-open],[data-act],[data-go],[data-cfgtab],[data-kpi],[data-flt],[data-cv],[data-mode],[data-day],[data-cell],[data-apr]");
   if (!el) return;
   const ds = el.dataset;
   if (ds.apr) return approve(ds.id, ds.apr === "ok");
@@ -594,6 +606,7 @@ document.addEventListener("click", async e => {
   if (ds.flt) { e.preventDefault(); return go("cong-viec", { cv: (ds.flt === "outlet" ? "o:" : "bp:") + ds.val, cvSys: "" }); }
   if (ds.cv) { st.cv = ds.cv; st.lim = 300; save(); return render(); }
   if (ds.mode) { st.mode = ds.mode; save(); return render(); }
+  if (ds.cfgtab) { cfgTab = ds.cfgtab; return render(); }
   if (ds.day) { st.day = +ds.day; return render(); }
   if (ds.cell) { e.preventDefault(); const [o, b] = ds.cell.split("|"); return go("cong-viec", { outlet: o, bp: b, cv: "all", cvSys: "" }); }
   const a = ds.act;
@@ -611,6 +624,7 @@ document.addEventListener("click", async e => {
   else if (a === "delSample") { const ids = [...TASKS.values()].filter(t => t.sample).map(t => t.id); ask(`<h2>Xoá ${ids.length} việc mẫu?</h2><p>Chỉ xoá các việc được đánh dấu là dữ liệu mẫu.</p>`, "Xoá việc mẫu", async () => { for (const id of ids) { try { await db.doc("tasks/" + id).delete(); } catch (err) {} } toast("Đã xoá dữ liệu mẫu"); }); }
   else if (a === "doImport") doImport();
   else if (a === "logout" && SB) { await SB.auth.signOut(); location.reload(); }
+  else if (a === "pw" && SB) ACCESS.password(SB, ME.email, false, toast);
   else if (a === "selftest") selftest();
 });
 document.addEventListener("input", e => {
@@ -636,19 +650,17 @@ async function connectSupabase() {
   let { data: { session } } = await SB.auth.getSession();
   if (!session) { GATE = true; loginScreen(); return null; }
   const email = session.user.email;
-  const { data: m } = await SB.from("members").select("*").eq("email", email).maybeSingle();
-  if (!m) { GATE = true; $("main").innerHTML = `<div class="card"><h1>Tài khoản chưa được cấp quyền</h1><p>${esc(email)} chưa có trong danh sách thành viên. Nhờ quản trị thêm email này vào bảng members.</p><button data-act="logout">Đăng xuất</button></div>`; return null; }
-  ME = { email, role: m.role, cd: m.chuc_danh || "", bp: (m.bo_phan || "").trim() };
-  canWrite = m.role !== "viewer";
+  let m; try { m = await ACCESS.me(SB, "pmo", "members", email); } catch (e) { GATE = true; $("main").innerHTML = `<div class="card"><h1>Không tải được dữ liệu</h1><p>${esc(e.message)}</p><button class="pri" onclick="location.reload()">Thử lại</button></div>`; return null; }
+  if (!m) { GATE = true; $("main").innerHTML = `<div class="card"><h1>Tài khoản chưa được cấp quyền</h1><p>${esc(email)} chưa có trong danh sách người dùng. Liên hệ quản trị để được thêm.</p><button data-act="logout">Đăng nhập email khác</button></div>`; return null; }
+  ME = { email: m.email, role: m.role, roleName: m.roleName, perms: m.perms, outs: m.outs, cd: m.chuc_danh || "", bp: (m.bo_phan || "").trim() };
+  canWrite = m.perms.some(p => p !== "view");
   if (ME.cd) { st.me = ME.cd; lsSet("pmo.me", st.me); }
   $("ro").textContent = "Tài khoản của bạn chỉ có quyền xem.";
-  document.querySelector(".me").insertAdjacentHTML("afterend", `<span class="me">${esc(email)} · ${esc({ viewer: "Chỉ xem", pic: "PIC", editor: "Biên tập", admin: "Quản trị" }[m.role] || m.role)}${ME.bp && m.role !== "admin" ? " · " + esc(ME.bp) : ""} <button class="ghost" data-act="logout" style="color:#B9BECD;min-height:30px;padding:2px 8px">Đăng xuất</button></span>`);
+  document.querySelector(".me").insertAdjacentHTML("afterend", `<span class="me">${esc(email)} · ${esc(m.roleName)}${ME.bp ? " · " + esc(ME.bp) : ""} <button class="ghost" data-act="pw" style="color:#B9BECD;min-height:30px;padding:2px 8px">Mật khẩu</button><button class="ghost" data-act="logout" style="color:#B9BECD;min-height:30px;padding:2px 8px">Đăng xuất</button></span>`);
+  ACCESS.askFirst(SB, session, toast);
   return window.PMO_SUPABASE.make(SB);
 }
-function loginScreen() {
-  $("main").innerHTML = `<div class="card" style="max-width:440px;margin:40px auto"><h1>Đăng nhập PMO 2027</h1><p class="muted">Nhập email công việc, hệ thống gửi link đăng nhập vào hộp thư của bạn.</p><form id="lg" class="grid"><input id="lgEmail" type="email" required placeholder="ten@congty.vn" autocomplete="email"><button class="pri">Gửi link đăng nhập</button></form><div id="lgMsg"></div></div>`;
-  $("lg").addEventListener("submit", async e => { e.preventDefault(); const email = $("lgEmail").value.trim(); const { error } = await SB.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split("#")[0], shouldCreateUser: true } }); $("lgMsg").innerHTML = error ? `<p class="msg err">${esc(error.message)}</p>` : `<p class="msg ok">Đã gửi link tới ${esc(email)}. Mở email và bấm link để vào.</p>`; });
-}
+function loginScreen() { $("main").innerHTML = `<div style="padding:40px 0" id="lg"></div>`; ACCESS.login($("lg"), SB, "Đăng nhập PMO 2027"); }
 
 /* ---------- khởi động ---------- */
 function start(saved) {
@@ -656,7 +668,7 @@ function start(saved) {
   route();
   const timer = setTimeout(() => { if (!loaded) { const m = $("ldmsg"); if (m) m.textContent = "Chưa kết nối được dữ liệu dùng chung. Dữ liệu sẽ hiện khi kết nối lại."; } }, 10000);
   (async () => {
-    if (SELF) { db = await connectSupabase(); if (!db) { clearTimeout(timer); return; } }
+    if (SELF) { db = await connectSupabase(); if (!db) { clearTimeout(timer); document.body.classList.add("gate"); return; } }
     else db = await window.claude?.use?.("db");
     if (!db) { clearTimeout(timer); loaded = true; canWrite = false; $("main").insertAdjacentHTML("afterbegin", `<p class="msg err">Trình xem này không mở được dữ liệu dùng chung. Hãy đăng nhập claude.ai và mở trang từ link được chia sẻ.</p>`); return; }
     usr = SELF ? null : await window.claude.use("user");

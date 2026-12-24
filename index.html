@@ -12,7 +12,7 @@
 --bg:light-dark(#F5F4F0,#0E1016);--card:light-dark(#FFFFFF,#171A23);--card2:light-dark(#EEEDE8,#1E2230);--line:light-dark(#E2E0D9,#2A2F3E);
 --ink:light-dark(#14161C,#F2F2F5);--mute:light-dark(#5E6372,#9AA0B4);--acc:#FFD84A;--accInk:#14161C;
 --ht:light-dark(#178F4F,#2FBF6E);--dx:light-dark(#2563EB,#5B8DF7);--qh:light-dark(#D92D2D,#F05252);--ct:light-dark(#7C5CD6,#A78BFA);--huy:#8A90A6;--sd:light-dark(#C27803,#F5A524)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{--ax:#FFD84A;--axi:#14161C}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -31,7 +31,7 @@ header{background:light-dark(#14161C,#08090D);color:#F2F2F5;position:sticky;top:
 .brand{font-weight:700;font-size:18px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
 .dots{display:flex;gap:4px}.dots i{width:10px;height:10px;border-radius:50%;display:block}
 nav{display:flex;gap:2px;overflow-x:auto;flex:1;scrollbar-width:none}
-nav a{padding:8px 12px;border-radius:8px;text-decoration:none;color:#B9BECD;white-space:nowrap;font-weight:500;font-size:14px}
+nav a{flex:none;padding:8px 12px;border-radius:8px;text-decoration:none;color:#B9BECD;white-space:nowrap;font-weight:500;font-size:14px}
 nav a.on{background:#FFD84A;color:#14161C}
 nav a .n{background:#F05252;color:#fff;border-radius:10px;padding:0 6px;font-size:12px;margin-left:4px}
 .me{display:flex;align-items:center;gap:8px;font-size:13px;color:#B9BECD}
@@ -75,7 +75,7 @@ tfoot td{font-weight:700;border-bottom:0}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .sp{flex:1}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}
-.tabs button{white-space:nowrap;min-height:34px;padding:4px 12px;font-size:13px}
+.tabs button{flex:none;white-space:nowrap;min-height:34px;padding:4px 12px;font-size:13px}
 .tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .cal .h{font-size:12px;color:var(--mute);text-align:center}
@@ -122,7 +122,9 @@ tfoot td{font-weight:700;border-bottom:0}
 .gnow{position:absolute;top:0;bottom:0;border-left:2px solid var(--qh);z-index:2;pointer-events:none}
 .log{font-size:13px;border-left:2px solid var(--line);padding-left:12px;margin:4px 0}
 .ro{display:none;background:var(--acc);color:var(--accInk);padding:6px 20px;font-size:13px;text-align:center}
+h1+.tabs{margin-top:14px}body.gate nav,body.gate .me,body.gate .fbar,body.gate .ro{display:none}
 .note{font-size:12px;color:var(--mute);margin-top:6px}
+@media(max-width:1500px){nav{flex:1 1 100%;order:3}}
 @media(max-width:600px){main{padding:14px}.top{padding:10px 14px}.fbar .in{padding:8px 14px}.d0{margin-left:0;width:100%}table{font-size:13px}.kpi .v{font-size:24px}.cal button{min-height:46px;padding:4px}.cal button .c{font-size:14px}}
 @media(prefers-reduced-motion:no-preference){.drawer .pn{animation:sl .18s ease-out}@keyframes sl{from{transform:translateX(30px);opacity:.6}}}
 </style>
@@ -158,6 +160,7 @@ tfoot td{font-weight:700;border-bottom:0}
 <script src="config.js"></script>
 <script src="vendor/supabase-2.45.4.js"></script>
 <script src="db-supabase.js"></script>
+<script src="access.js"></script>
 <script src="logic.js"></script>
 <script src="app.js"></script>
 </body>
