@@ -25,6 +25,7 @@ const ocol = name => (CFG.outlets.find(o => o.ten === name) || {}).mau || "#888"
 const ochip = name => `<span class="chip"><i style="background:${esc(ocol(name))}"></i>${esc(name)}</span>`;
 const st = Object.assign({ view: "tong-quan", nam: "", thang: "", outlet: "", bp: "", q: "", cv: "all", cvSys: "", cvUu: "", mode: "bang", day: null, hqLoai: "thang", hqNam: null, hqSo: null, aprMine: true, lim: 300 }, JSON.parse(lsGet("pmo.st") || "{}"));
 st.me = lsGet("pmo.me") || "";
+if (/^(bp|o):/.test(st.cv)) st.cv = "all"; // bản cũ lọc bộ phận, outlet bằng thẻ riêng
 let D0 = P.d0Of(CFG);
 
 function toast(m) { const t = $("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 3200); }
@@ -52,13 +53,21 @@ function fillBar() {
   $("fBp").innerHTML = opts(CFG.bps.map(b => b.ten), st.bp, "Tất cả");
   const names = [...new Set([...CFG.duyets, ...CFG.pics.map(p => p.ten)])];
   $("meSel").innerHTML = opts(names, st.me, "Chọn chức danh");
+  $("accN").textContent = st.me || "Tài khoản";
+  const n = [["fNam", "nam"], ["fThang", "thang"], ["fOutlet", "outlet"], ["fBp", "bp"]].filter(([id, k]) => { $(id).classList.toggle("act", !!st[k]); return st[k]; }).length;
+  $("fClr").hidden = !n; $("fTog").textContent = n ? `Bộ lọc (${n})` : "Bộ lọc";
+  // chỉ hiện bộ lọc có tác dụng ở màn hình đang mở
+  $("fbar").hidden = ["phe-duyet", "danh-muc"].includes(st.view);
+  for (const id of ["fNam", "fThang", "fBp"]) $(id).parentElement.hidden = st.view === "hieu-qua";
   const ov = !!P.dn(CFG.p.ghiDe);
   $("d0").className = "d0" + (ov ? " ov" : "");
   $("d0").innerHTML = (ov ? "Đang xem theo ngày mốc " : "Ngày mốc ") + "<b>" + fDn(D0) + "</b>";
 }
 for (const [id, k] of [["fNam", "nam"], ["fThang", "thang"], ["fOutlet", "outlet"], ["fBp", "bp"]]) $(id).addEventListener("change", e => { st[k] = e.target.value; st.lim = 300; save(); render(); });
 $("meSel").addEventListener("change", e => { st.me = e.target.value; lsSet("pmo.me", st.me); render(); });
-function save() { const { day, ...rest } = st; lsSet("pmo.st", JSON.stringify(rest)); window.claude?.hot?.snapshot?.(() => ({ st })); }
+$("fTog").addEventListener("click", e => e.target.setAttribute("aria-expanded", $("fbar").classList.toggle("show")));
+document.addEventListener("click", e => { if (!e.target.closest("#acc")) $("acc").open = false; });
+function save() { const { day, pick, ...rest } = st; lsSet("pmo.st", JSON.stringify(rest)); window.claude?.hot?.snapshot?.(() => ({ st })); }
 
 const VIEWS = ["tong-quan", "thang", "hieu-qua", "cong-viec", "gantt", "phe-duyet", "danh-muc"];
 function route() { const h = location.hash.slice(1); st.view = VIEWS.includes(h) ? h : "tong-quan"; render(); }
@@ -87,19 +96,21 @@ function render() {
 function list(rs, cols, emptyMsg) {
   if (!rs.length) return `<div class="empty">${esc(emptyMsg || "Không có việc nào")}</div>`;
   const C = {
-    ma: ["Mã CV", r => `<b style="white-space:nowrap">${esc(r.t.id)}</b>`], uu: ["ƯT", r => esc(r.t.uu)], out: ["Outlet", r => ochip(r.t.outlet)], bp: ["Bộ phận", r => esc(r.t.bp)],
-    ten: ["Hạng mục công việc", r => esc(r.t.ten)], pic: ["PIC", r => esc(r.t.pic)], bd: ["Ngày BĐ", r => fD(r.t.bdkh)], dl: ["Deadline", r => fD(r.t.dlkh)],
+    uu: ["Ưu tiên", r => esc(r.t.uu)], out: ["Outlet", r => ochip(r.t.outlet)], bp: ["Bộ phận", r => esc(r.t.bp)],
+    ten: ["Việc", r => `<span class="nm">${esc(r.t.ten)}</span><span class="id">${esc(r.t.id)}</span>`], pic: ["PIC", r => esc(r.t.pic)], bd: ["Ngày BĐ", r => fD(r.t.bdkh)], dl: ["Deadline", r => fD(r.t.dlkh)],
     tien: ["Tiến độ", r => `<div class="pr"><div class="bar" style="flex:1"><i style="width:${Math.round(r.d.tienHL * 100)}%"></i></div><span>${pc(r.d.tienHL)}</span></div>`],
     sys: ["Trạng thái", r => `<span class="tag ${sysCls(r.d.sys)}">${esc(r.d.sys)}</span>`], tre: ["Trễ (ngày)", r => r.d.tre > 0 ? `<b class="s-qh">${r.d.tre}</b>` : ""],
     vm: ["Vướng mắc / Đề xuất", r => esc(r.t.vuong)]
   };
-  return `<div class="scroll"><table><thead><tr>${cols.map(c => `<th${c === "tre" ? ' class="n"' : ""}>${C[c][0]}</th>`).join("")}</tr></thead><tbody>${rs.map(r => `<tr class="click" data-open="${esc(r.t.id)}">${cols.map(c => `<td${c === "tre" ? ' class="n"' : ""}>${C[c][1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  cols = ["ten", ...cols.filter(c => c !== "ma" && c !== "ten")];
+  return `<div class="scroll tl"><table><thead><tr>${cols.map(c => `<th${c === "tre" ? ' class="n"' : ""}>${C[c][0]}</th>`).join("")}</tr></thead><tbody>${rs.map(r => `<tr class="click" tabindex="0" data-open="${esc(r.t.id)}">${cols.map(c => `<td class="c-${c}${c === "tre" ? " n" : ""}${c === "bd" || c === "dl" ? " nw" : ""}">${C[c][1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 function emptyAll() {
-  return `<div class="card empty"><h2>Chưa có công việc nào</h2><p>Thêm việc đầu tiên, hoặc nhập từ file Excel PMO Dashboard ở mục Danh mục &amp; Cài đặt.</p><div class="row" style="justify-content:center">${can("create") ? `<button class="pri" data-act="new">+ Thêm việc</button><button data-go="danh-muc">Nhập Excel</button>` : ""}</div></div>`;
+  return `<div class="card empty"><h2>Chưa có công việc nào</h2><p>Thêm việc đầu tiên, hoặc nhập từ file Excel PMO Dashboard ở mục Cài đặt.</p><div class="row" style="justify-content:center">${can("create") ? `<button class="pri" data-act="new">Thêm việc</button><button data-go="danh-muc">Nhập Excel</button>` : ""}</div></div>`;
 }
 
 /* ---------- TỔNG QUAN ---------- */
+const stack = (g, big) => `<div class="stack${big ? " big" : ""}">${Object.keys(SYS).map(k => g[k] ? `<i style="flex:${g[k]};background:${SC[k]}" title="${SYS[k]}: ${g[k]}"></i>` : "").join("")}</div>`;
 function distTable(rs, key, names) {
   const rowsH = names.map(n => {
     const g = { ht: 0, dx: 0, qh: 0, ct: 0, huy: 0 }; let sk = 0;
@@ -109,8 +120,38 @@ function distTable(rs, key, names) {
   });
   const T = rowsH.reduce((a, r) => { for (const k in r.g) a.g[k] += r.g[k]; a.tot += r.tot; a.sk += r.sk; return a; }, { g: { ht: 0, dx: 0, qh: 0, ct: 0, huy: 0 }, tot: 0, sk: 0 });
   const tb = T.tot - T.g.huy;
-  const tr = (r, lab, f) => `<tr${f ? "" : ` class="click" data-flt="${key}" data-val="${esc(r.n)}"`}><td>${lab}</td>${["ht", "dx", "qh", "ct", "huy"].map(k => `<td class="n">${r.g[k] || ""}</td>`).join("")}<td class="n"><b>${r.tot}</b></td><td class="n">${r.sk || ""}</td><td><div class="pr"><div class="bar" style="flex:1"><i style="width:${Math.round((r.rate || 0) * 100)}%"></i></div><span>${r.rate == null ? "–" : pc(r.rate)}</span></div></td></tr>`;
-  return `<div class="scroll"><table><thead><tr><th>${key === "outlet" ? "Outlet" : "Bộ phận"}</th><th class="n">Hoàn thành</th><th class="n">Đang xử lý</th><th class="n">Quá hạn</th><th class="n">Chưa TK</th><th class="n">Đã hủy</th><th class="n">Tổng</th><th class="n">Sắp TK ${CFG.p.csNam}N</th><th>Tỷ lệ hoàn thành</th></tr></thead><tbody>${rowsH.map(r => tr(r, key === "outlet" ? ochip(r.n) : esc(r.n))).join("")}</tbody><tfoot>${tr({ ...T, rate: tb ? T.g.ht / tb : null }, "Tổng cộng", true)}</tfoot></table></div>`;
+  const tr = (r, lab, f) => `<tr${f ? "" : ` class="click" data-flt="${key}" data-val="${esc(r.n)}"`}><td>${lab}</td><td style="min-width:140px">${stack(r.g)}</td>${["ht", "dx", "qh", "ct", "huy"].map(k => `<td class="n">${r.g[k] || ""}</td>`).join("")}<td class="n"><b>${r.tot}</b></td><td class="n">${r.sk || ""}</td><td class="n">${r.rate == null ? "–" : pc(r.rate)}</td></tr>`;
+  return `<div class="scroll"><table><thead><tr><th>${key === "outlet" ? "Outlet" : "Bộ phận"}</th><th>Cơ cấu</th><th class="n">Hoàn thành</th><th class="n">Đang xử lý</th><th class="n">Quá hạn</th><th class="n">Chưa làm</th><th class="n">Đã hủy</th><th class="n">Tổng</th><th class="n">Bắt đầu trong ${CFG.p.csNam} ngày</th><th class="n">Tỷ lệ xong</th></tr></thead><tbody>${rowsH.map(r => tr(r, key === "outlet" ? ochip(r.n) : esc(r.n))).join("")}</tbody><tfoot>${tr({ ...T, rate: tb ? T.g.ht / tb : null }, "Tổng cộng", true)}</tfoot></table></div>`;
+}
+/* Hàng chờ: việc quá hạn, chờ duyệt, sắp đến hạn; chọn một việc thì xem ngay bên cạnh. */
+function queue(rs) {
+  const pend = rs.filter(r => (r.t.appr || "").startsWith("Chờ") && r.d.sys !== "Hủy").sort((a, b) => (b.t.duyet === st.me) - (a.t.duyet === st.me) || sortCode(a, b));
+  const G = [
+    { k: "qh", l: "Quá hạn", rs: rs.filter(r => r.d.sys === "Quá hạn").sort((a, b) => b.d.tre - a.d.tre), w: r => "Trễ " + r.d.tre + " ngày", c: "s-qh" },
+    { k: "duyet", l: "Chờ duyệt", rs: pend, w: r => r.t.appr === "Chờ duyệt dời hạn" ? "Dời hạn" : "Việc mới", c: "s-sd" },
+    { k: "sd", l: "Sắp đến hạn", rs: rs.filter(r => r.d.co === "Sắp đến hạn").sort((a, b) => a.d.O - b.d.O), w: r => r.d.O === D0 ? "Hôm nay" : "Còn " + (r.d.O - D0) + " ngày", c: "s-sd" }
+  ];
+  const seen = new Set(); // mỗi việc chỉ nằm ở một nhóm để không bị đếm hai lần trong hàng chờ
+  G.forEach(g => { g.all = g.rs.length; g.rs = g.rs.filter(r => !seen.has(r.t.id) && seen.add(r.t.id)); });
+  return G.filter(g => g.rs.length);
+}
+function caseOf(id) {
+  const t = TASKS.get(id); if (!t) return "";
+  const d = P.derive(t, CFG, D0), wait = (t.appr || "").startsWith("Chờ"), last = t.log?.[t.log.length - 1];
+  const why = [
+    wait && `<span class="s-sd"><b>${t.dlDX ? `Xin dời hạn đến ${fD(t.dlDX)}` : "Chờ phê duyệt"}</b></span>, người duyệt là ${esc(t.duyet || "chưa chọn")}`,
+    d.sys === "Quá hạn" ? `<b class="s-qh">Trễ ${d.tre} ngày</b> so với hạn ${fD(t.dlkh)}` : d.co === "Sắp đến hạn" ? `<b class="s-sd">${d.O === D0 ? "Đến hạn hôm nay" : `Còn ${d.O - D0} ngày`}</b>, hạn ${fD(t.dlkh)}` : ""
+  ].filter(Boolean).join("<br>");
+  const f = (l, v, w) => v ? `<div${w ? ' class="w"' : ""}><dt>${l}</dt><dd>${v}</dd></div>` : "";
+  return `<div class="row small muted">${ochip(t.outlet)}<span>${esc(t.id)}</span></div><h2>${esc(t.ten)}</h2><p class="why">${why || esc(d.sys)}</p>
+  <dl>${f("Người phụ trách", esc(t.pic || "Chưa có"))}${f("Bộ phận", esc(t.bp))}${f("Ưu tiên", esc(t.uu))}${f("Kế hoạch", fD(t.bdkh) + " đến " + fD(t.dlkh))}${f("Tiến độ", `<div class="pr"><div class="bar" style="flex:1"><i style="width:${Math.round(d.tienHL * 100)}%"></i></div><span>${pc(d.tienHL)}</span></div>`)}${f("Trạng thái", esc(d.sys))}${f("Vướng mắc", esc(t.vuong), 1)}${f("Kết quả cần có", esc(t.deliv), 1)}${last ? f("Cập nhật gần nhất", `${esc(new Date(last.at).toLocaleDateString("vi-VN"))}, ${esc(last.by || "")}: ${esc(last.msg)}`, 1) : ""}</dl>
+  ${wait && canAprT(t) ? `<div class="row" style="margin-bottom:10px"><input id="ly_${esc(t.id)}" aria-label="Ghi chú phê duyệt" placeholder="Ghi chú (bắt buộc khi từ chối)"><button class="pri" data-apr="ok" data-id="${esc(t.id)}">Duyệt</button><button class="dan" data-apr="no" data-id="${esc(t.id)}">Từ chối</button></div>` : ""}
+  <button data-open="${esc(t.id)}"${wait && canAprT(t) ? "" : ' class="pri"'}>${canEditT(t) ? "Cập nhật việc" : "Xem chi tiết"}</button>`;
+}
+function pick(id) {
+  st.pick = id;
+  document.querySelectorAll("[data-pick]").forEach(b => b.setAttribute("aria-current", b.dataset.pick === id));
+  if ($("case")) $("case").innerHTML = caseOf(id);
 }
 function vTong() {
   if (loaded && !TASKS.size) return `<h1>Tổng quan PMO</h1>` + emptyAll();
@@ -118,35 +159,26 @@ function vTong() {
   const g = { ht: 0, dx: 0, qh: 0, ct: 0, huy: 0 }; rs.forEach(r => g[P.grp(r.d.sys)]++);
   const dh = rs.filter(r => r.d.sys === "Hoàn thành đúng hạn").length, sk = rs.filter(r => r.d.sys === "Sắp triển khai");
   const rate = (g.ht + g.qh) ? dh / (g.ht + g.qh) : null;
-  const per = (st.thang ? "tháng " + st.thang + "/" : "") + (st.nam || "toàn kỳ");
-  const head = g.qh ? `${g.qh} việc đang quá hạn, tỷ lệ đúng hạn ${pc(rate)}` : live.length ? `Không có việc quá hạn, ${g.ht}/${live.length} việc đã xong` : "Chưa có việc trong bộ lọc này";
-  // donut
-  let acc = 0; const segs = ["ht", "dx", "qh", "ct", "huy"].map(k => { const a = acc; acc += rs.length ? g[k] / rs.length * 100 : 0; return `${SC[k]} ${a}% ${acc}%`; }).join(",");
-  // stacked by bp
-  const stk = CFG.bps.map(b => { const x = { ht: 0, dx: 0, qh: 0, ct: 0, huy: 0 }; rs.filter(r => r.t.bp === b.ten).forEach(r => x[P.grp(r.d.sys)]++); const t = x.ht + x.dx + x.qh + x.ct + x.huy; return `<div class="hb" style="grid-template-columns:minmax(90px,140px) minmax(0,1fr) 34px"><span>${esc(b.ten)}</span><div class="stack">${t ? ["ht", "dx", "qh", "ct", "huy"].map(k => x[k] ? `<i style="width:${x[k] / t * 100}%;background:${SC[k]}" title="${SYS[k]}: ${x[k]}"></i>` : "").join("") : ""}</div><b class="n">${t || ""}</b></div>`; }).join("");
-  const leg = `<div class="legend">${Object.keys(SYS).map(k => `<span><i style="background:${SC[k]}"></i>${SYS[k]} ${g[k]}</span>`).join("")}</div>`;
+  const per = st.thang ? "Tháng " + st.thang + (st.nam ? "/" + st.nam : "") : st.nam ? "Năm " + st.nam : "Toàn kỳ";
+  const head = g.qh ? `${g.qh} việc đang quá hạn` : live.length ? `Không có việc quá hạn, ${g.ht}/${live.length} việc đã xong` : "Chưa có việc trong bộ lọc này";
   const up = sk.sort((a, b) => (a.t.uu === "P1" ? 0 : 1) - (b.t.uu === "P1" ? 0 : 1) || a.d.N - b.d.N).slice(0, 20);
-  const od = rs.filter(r => r.d.sys === "Quá hạn").sort((a, b) => b.d.tre - a.d.tre).slice(0, 10);
-  return `<h1>${esc(head)}</h1><p class="sub">Tổng quan ${esc(per)} · ${esc(st.outlet || "mọi outlet")} · ${esc(st.bp || "mọi bộ phận")} · lọc theo ngày bắt đầu kế hoạch</p>
+  const Q = queue(rs), ids = Q.flatMap(x => x.rs.map(r => r.t.id));
+  if (!ids.includes(st.pick)) st.pick = ids[0] || null;
+  const tri = !loaded ? "" : Q.length ? `<section class="triage" aria-label="Việc cần xử lý"><div class="queue" id="queue">${Q.map(x => `<h2>${x.l}<span>${x.rs.length}</span></h2>${x.rs.slice(0, 40).map(r => `<button class="qi" id="pk_${esc(r.t.id)}" data-pick="${esc(r.t.id)}" aria-current="${r.t.id === st.pick}"><b>${esc(r.t.ten)}</b><span class="w ${x.c}">${x.w(r)}</span><span class="m">${ochip(r.t.outlet)}<span>${esc(r.t.pic || "Chưa có PIC")}</span></span></button>`).join("")}${x.rs.length > 40 ? `<button class="lnk" ${x.k === "duyet" ? 'data-go="phe-duyet"' : `data-kpi="${x.k}"`}>Xem cả ${x.all} việc</button>` : ""}`).join("")}</div><div class="case" id="case" aria-live="polite">${caseOf(st.pick)}</div></section>`
+    : rs.length ? `<div class="card calm">Không có việc nào quá hạn, chờ duyệt hay sắp đến hạn trong bộ lọc này.</div>` : "";
+  const num = (k, l, v, s, c) => `<button class="kpi" data-kpi="${k}"><div class="l">${c ? `<i class="sw" style="background:${c}"></i>` : ""}${l}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ""}</button>`;
+  return `<h1>${esc(head)}</h1><p class="sub">${esc(per)}, ${esc(st.outlet || "mọi outlet")}, ${esc(st.bp || "mọi bộ phận")}</p>
+  ${tri}
+  <h2>Tình trạng công việc</h2>
+  ${rs.length ? stack(g, true) : ""}
   <div class="kpis">
-    <button class="kpi" data-kpi=""><div class="l">Tổng công việc</div><div class="v">${live.length}</div><div class="s">không gồm ${g.huy} việc hủy</div></button>
-    <button class="kpi" data-kpi="ht"><div class="l">Đã hoàn thành</div><div class="v s-ht">${g.ht}</div><div class="s">${dh} đúng hạn</div></button>
-    <button class="kpi" data-kpi="dx"><div class="l">Đang xử lý</div><div class="v s-dx">${g.dx}</div></button>
-    <button class="kpi${g.qh ? " hero" : ""}" data-kpi="qh"><div class="l">Quá hạn</div><div class="v">${g.qh}</div></button>
-    <button class="kpi" data-kpi="sk"><div class="l">Sắp triển khai ${CFG.p.csNam} ngày</div><div class="v s-ct">${sk.length}</div></button>
-    <div class="kpi"><div class="l">Tỷ lệ đúng hạn</div><div class="v">${pc(rate)}</div><div class="s">Đúng hạn ÷ (Hoàn thành + Quá hạn)</div></div>
+    ${num("ht", "Hoàn thành", g.ht, dh + " đúng hạn", SC.ht)}${num("dx", "Đang xử lý", g.dx, "", SC.dx)}${num("qh", "Quá hạn", g.qh, "", SC.qh)}${num("ct", "Chưa triển khai", g.ct, sk.length ? `${sk.length} việc bắt đầu trong ${CFG.p.csNam} ngày` : "", SC.ct)}${num("huy", "Đã hủy", g.huy, "", SC.huy)}
+    <div class="kpi" title="Đúng hạn chia cho tổng hoàn thành và quá hạn"><div class="l">Tỷ lệ đúng hạn</div><div class="v">${pc(rate)}</div><div class="s">${dh} trên ${g.ht + g.qh} việc xong hoặc quá hạn</div></div>
   </div>
-  <div class="two">
-    <div class="card"><h2>Cơ cấu trạng thái</h2><div class="row" style="gap:24px;align-items:center"><div class="donut" style="background:${rs.length ? `conic-gradient(${segs})` : "var(--card2)"}"><b>${rs.length}<br><span class="small muted">việc</span></b></div><div style="flex:1">${leg}</div></div></div>
-    <div class="card"><h2>Trạng thái theo bộ phận</h2>${stk}</div>
-  </div>
-  <div class="card"><h2>Phân bổ theo outlet</h2>${distTable(rs, "outlet", CFG.outlets.map(o => o.ten))}</div>
-  <div class="card"><h2>Phân bổ theo bộ phận</h2>${distTable(rs, "bp", CFG.bps.map(b => b.ten))}</div>
-  <div class="two">
-    <div class="card"><h2>Sắp triển khai trong ${CFG.p.csNam} ngày tới</h2><p class="small muted" style="margin-top:-8px">P1 lên đầu, rồi theo ngày bắt đầu, tối đa 20 việc</p>${list(up, ["ma", "bd", "out", "ten", "pic", "uu", "dl"], "Không có việc sắp triển khai")}</div>
-    <div class="card"><h2>Top 10 việc quá hạn</h2><p class="small muted" style="margin-top:-8px">Trễ nhiều ngày nhất</p>${list(od, ["ma", "dl", "out", "ten", "pic", "uu", "tre"], "Không có việc quá hạn")}</div>
-  </div>
-  <div class="card"><h2>Tra cứu hiện trạng công việc</h2><div class="row"><input id="lk" list="lkl" placeholder="Gõ mã CV hoặc tên việc" value="${esc(st.lk || "")}" style="max-width:420px"><datalist id="lkl">${[...TASKS.values()].slice(0, 2000).map(t => `<option value="${esc(t.id)}">${esc(t.ten)}</option>`).join("")}</datalist></div><div id="lkr">${lookup(st.lk)}</div></div>`;
+  <div class="card"><h2>Theo outlet</h2>${distTable(rs, "outlet", CFG.outlets.map(o => o.ten))}</div>
+  <div class="card"><h2>Theo bộ phận</h2>${distTable(rs, "bp", CFG.bps.map(b => b.ten))}</div>
+  <div class="card"><h2>Bắt đầu trong ${CFG.p.csNam} ngày tới</h2>${list(up, ["ten", "bd", "dl", "out", "pic", "uu"], "Không có việc nào sắp bắt đầu.")}</div>
+  <div class="card"><h2>Tra cứu công việc</h2><div class="row"><input id="lk" list="lkl" aria-label="Mã hoặc tên việc" placeholder="Gõ mã CV hoặc tên việc" value="${esc(st.lk || "")}" style="max-width:420px"><datalist id="lkl">${[...TASKS.values()].slice(0, 2000).map(t => `<option value="${esc(t.id)}">${esc(t.ten)}</option>`).join("")}</datalist></div><div id="lkr">${lookup(st.lk)}</div></div>`;
 }
 function lookup(q) {
   if (!q) return `<p class="small muted">Chọn một mã để xem toàn bộ thông tin và các việc con.</p>`;
@@ -154,7 +186,7 @@ function lookup(q) {
   if (!t) return `<p class="small muted">Không tìm thấy.</p>`;
   const d = P.derive(t, CFG, D0), kids = all().filter(r => r.t.parent === t.id).sort(sortCode);
   const f = (l, v) => `<div><span class="muted small">${l}</span><b>${v || "–"}</b></div>`;
-  return `<div class="auto" style="margin-top:12px">${f("Mã CV", esc(t.id))}${f("Outlet", ochip(t.outlet))}${f("Chủ trì / phối hợp", esc(t.bp) + (t.bpph?.length ? " · " + esc(t.bpph.join(", ")) : ""))}${f("Nhóm · cấp · mã cha", esc([t.nhom, t.cap, t.parent].filter(Boolean).join(" · ")))}${f("Ưu tiên", esc(t.uu))}${f("PIC / người duyệt", esc([t.pic, t.duyet].filter(Boolean).join(" / ")))}${f("Trạng thái", `<span class="tag ${sysCls(d.sys)}">${esc(d.sys)}</span>`)}${f("Cờ", `<span class="${coCls(d.co)}">${esc(d.co)}</span>`)}${f("Kế hoạch", fD(t.bdkh) + " → " + fD(t.dlkh))}${f("Thực tế", (fD(t.bdtt) || "…") + " → " + (fD(t.httt) || "…"))}${f("Tiến độ", pc(d.tienHL))}${f("Số ngày trễ", d.tre ?? "")}${f("Ngân sách / chi phí", fM(t.nskh) + " / " + (fM(t.cptt) || "–"))}${f("Kết quả đầu ra", esc(t.deliv))}${f("KPI", esc(t.kpi))}${f("Vướng mắc", esc(t.vuong))}</div><div class="row"><button data-open="${esc(t.id)}">Mở chi tiết</button></div>${kids.length ? `<h2 style="margin-top:14px">Việc con (${kids.length})</h2>` + list(kids, ["ma", "uu", "out", "bp", "ten", "pic", "dl", "tien", "sys"]) : ""}`;
+  return `<div class="auto" style="margin-top:12px">${f("Mã CV", esc(t.id))}${f("Outlet", ochip(t.outlet))}${f("Chủ trì / phối hợp", esc(t.bp) + (t.bpph?.length ? " · " + esc(t.bpph.join(", ")) : ""))}${f("Nhóm · cấp · mã cha", esc([t.nhom, t.cap, t.parent].filter(Boolean).join(" · ")))}${f("Ưu tiên", esc(t.uu))}${f("PIC / người duyệt", esc([t.pic, t.duyet].filter(Boolean).join(" / ")))}${f("Trạng thái", `<span class="tag ${sysCls(d.sys)}">${esc(d.sys)}</span>`)}${f("Cờ", `<span class="${coCls(d.co)}">${esc(d.co)}</span>`)}${f("Kế hoạch", fD(t.bdkh) + " đến " + fD(t.dlkh))}${f("Thực tế", t.bdtt ? fD(t.bdtt) + " đến " + (fD(t.httt) || "nay") : "")}${f("Tiến độ", pc(d.tienHL))}${f("Số ngày trễ", d.tre ?? "")}${f("Ngân sách / chi phí", fM(t.nskh) + " / " + (fM(t.cptt) || "–"))}${f("Kết quả đầu ra", esc(t.deliv))}${f("KPI", esc(t.kpi))}${f("Vướng mắc", esc(t.vuong))}</div><div class="row"><button data-open="${esc(t.id)}">Mở chi tiết</button></div>${kids.length ? `<h2 style="margin-top:14px">Việc con (${kids.length})</h2>` + list(kids, ["ma", "uu", "out", "bp", "ten", "pic", "dl", "tien", "sys"]) : ""}`;
 }
 
 /* ---------- THÁNG ---------- */
@@ -171,9 +203,9 @@ function vThang() {
   // lịch
   const first = (new Date(a * P.MS).getUTCDay() + 6) % 7; let mx = 1; const cells = [];
   for (let d = a; d <= b; d++) { const n = act(d).length; mx = Math.max(mx, n); cells.push({ d, n, od: mo.some(r => r.d.sys === "Quá hạn" && r.d.O === d), s: mo.filter(r => r.d.N === d).length }); }
-  const cal = `<div class="cal">${["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"].map(x => `<div class="h">${x}</div>`).join("")}${"<span></span>".repeat(first)}${cells.map(c => `<button data-day="${c.d}" class="${c.d === day ? "sel" : ""}" style="background:color-mix(in srgb,var(--dx) ${Math.round(c.n / mx * 70)}%,var(--card))" aria-label="Ngày ${fDn(c.d)}: ${c.n} việc"><span class="dd">${new Date(c.d * P.MS).getUTCDate()}${c.s ? ` · +${c.s}` : ""}</span><span class="c">${c.n || ""}</span>${c.od ? '<span class="dot"></span>' : ""}</button>`).join("")}</div>`;
-  const bpProg = CFG.bps.map(bp => { const r = mo.filter(x => x.t.bp === bp.ten); const v = r.length ? r.reduce((s, x) => s + x.d.tienHL, 0) / r.length : null; return `<div class="hb"><span>${esc(bp.ten)}</span><div class="t">${v != null ? `<i style="width:${v * 100}%;background:var(--ht)"></i>` : ""}</div><b class="n">${v == null ? "–" : pc(v)}</b></div>`; }).join("");
-  const matrix = (rs) => `<div class="scroll"><table class="mx"><thead><tr><th>Outlet \\ Bộ phận</th>${CFG.bps.map(x => `<th>${esc(x.ma)}</th>`).join("")}<th>Tổng</th></tr></thead><tbody>${CFG.outlets.map(o => { const r = rs.filter(x => x.t.outlet === o.ten); return `<tr><td>${ochip(o.ten)}</td>${CFG.bps.map(bp => { const n = r.filter(x => x.t.bp === bp.ten).length; return `<td>${n ? `<a href="#cong-viec" data-cell="${esc(o.ten)}|${esc(bp.ten)}">${n}</a>` : ""}</td>`; }).join("")}<td><b>${r.length}</b></td></tr>`; }).join("")}</tbody><tfoot><tr><td>Tổng cộng</td>${CFG.bps.map(bp => `<td>${rs.filter(x => x.t.bp === bp.ten).length || ""}</td>`).join("")}<td>${rs.length}</td></tr></tfoot></table></div>`;
+  const cal = `<div class="cal">${["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"].map(x => `<div class="h">${x}</div>`).join("")}${"<span></span>".repeat(first)}${cells.map(c => `<button data-day="${c.d}" class="${c.d === day ? "sel" : ""}" style="background:color-mix(in srgb,var(--acc) ${Math.round(c.n / mx * 42) + 4}%,var(--card))" aria-label="Ngày ${fDn(c.d)}: ${c.n} việc"><span class="dd">${new Date(c.d * P.MS).getUTCDate()}${c.s ? `<span class="p"> +${c.s}</span>` : ""}</span><span class="c">${c.n || ""}</span>${c.od ? '<span class="dot"></span>' : ""}</button>`).join("")}</div>`;
+  const bpProg = CFG.bps.map(bp => { const r = mo.filter(x => x.t.bp === bp.ten); const v = r.length ? r.reduce((s, x) => s + x.d.tienHL, 0) / r.length : null; return `<div class="hb"><span>${esc(bp.ten)}</span><div class="t">${v != null ? `<i style="width:${v * 100}%;background:var(--ct)"></i>` : ""}</div><b class="n">${v == null ? "–" : pc(v)}</b></div>`; }).join("");
+  const matrix = (rs) => `<div class="scroll"><table class="mx"><thead><tr><th>Outlet</th>${CFG.bps.map(x => `<th>${esc(x.ma)}</th>`).join("")}<th>Tổng</th></tr></thead><tbody>${CFG.outlets.map(o => { const r = rs.filter(x => x.t.outlet === o.ten); return `<tr><td>${ochip(o.ten)}</td>${CFG.bps.map(bp => { const n = r.filter(x => x.t.bp === bp.ten).length; return `<td>${n ? `<a href="#cong-viec" data-cell="${esc(o.ten)}|${esc(bp.ten)}">${n}</a>` : ""}</td>`; }).join("")}<td><b>${r.length}</b></td></tr>`; }).join("")}</tbody><tfoot><tr><td>Tổng cộng</td>${CFG.bps.map(bp => `<td>${rs.filter(x => x.t.bp === bp.ten).length || ""}</td>`).join("")}<td>${rs.length}</td></tr></tfoot></table></div>`;
   const byPr = (x, y) => x.t.uu.localeCompare(y.t.uu) || x.d.O - y.d.O;
   const od = base.filter(r => r.d.sys === "Quá hạn").sort((x, y) => y.d.tre - x.d.tre);
   const odAvg = od.length ? od.reduce((s, r) => s + r.d.tre, 0) / od.length : 0;
@@ -187,16 +219,16 @@ function vThang() {
     <div class="kpi"><div class="l">Việc trong ngày ${fDn(day)}</div><div class="v">${today.length}</div></div>
   </div>
   <div class="two">
-    <div class="card"><h2>Lịch nhiệt công việc</h2>${cal}<p class="note">Số lớn = việc đang chạy trong ngày · +n = việc bắt đầu · chấm đỏ = có việc quá hạn có deadline ngày đó · viền vàng = ngày đang chọn. Bấm một ngày để xem danh sách.</p></div>
+    <div class="card"><h2>Lịch công việc</h2>${cal}<p class="note">Số đậm là việc đang chạy, +n là việc bắt đầu, chấm đỏ là ngày có việc quá hạn. Bấm một ngày để xem danh sách bên dưới.</p></div>
     <div class="card"><h2>Tiến độ trung bình theo bộ phận</h2>${bpProg}</div>
   </div>
   <div class="card"><h2>Ngày ${fDn(day)}</h2>
-    <h2 class="small muted" style="margin:10px 0 6px">Bắt đầu hôm nay</h2>${list(mo.filter(r => r.d.N === day).sort(byPr), ["ma", "uu", "out", "bp", "ten", "pic", "tien", "dl"], "Không có việc bắt đầu")}
-    <h2 class="small muted" style="margin:16px 0 6px">Đến hạn hôm nay</h2>${list(mo.filter(r => r.d.O === day).sort(byPr), ["ma", "uu", "out", "bp", "ten", "pic", "tien", "sys"], "Không có việc đến hạn")}
-    <h2 class="small muted" style="margin:16px 0 6px">Đang chạy qua ngày này · theo ưu tiên rồi deadline</h2>${list(today.filter(r => r.d.N < day && r.d.O > day).sort(byPr), ["ma", "uu", "out", "bp", "ten", "pic", "tien", "dl"], "Không có")}
+    <h3>Bắt đầu hôm nay</h3>${list(mo.filter(r => r.d.N === day).sort(byPr), ["ma", "uu", "out", "bp", "ten", "pic", "tien", "dl"], "Không có việc bắt đầu")}
+    <h3>Đến hạn hôm nay</h3>${list(mo.filter(r => r.d.O === day).sort(byPr), ["ma", "uu", "out", "bp", "ten", "pic", "tien", "sys"], "Không có việc đến hạn")}
+    <h3>Đang chạy qua ngày này</h3>${list(today.filter(r => r.d.N < day && r.d.O > day).sort(byPr), ["ma", "uu", "out", "bp", "ten", "pic", "tien", "dl"], "Không có")}
   </div>
-  <div class="card"><h2>Ma trận outlet × bộ phận trong tháng</h2>${matrix(mo)}</div>
-  <div class="card"><h2>Trễ hạn</h2><p class="small muted" style="margin-top:-8px">Theo bộ lọc outlet / bộ phận, mọi thời điểm</p>
+  <div class="card"><h2>Số việc trong tháng theo outlet và bộ phận</h2>${matrix(mo)}</div>
+  <div class="card"><h2>Việc trễ hạn</h2><p class="small muted" style="margin:-8px 0 10px">Theo bộ lọc outlet / bộ phận, mọi thời điểm</p>
     <div class="kpis"><div class="kpi"><div class="l">Số việc đang trễ</div><div class="v s-qh">${od.length}</div></div><div class="kpi"><div class="l">Trễ trung bình</div><div class="v">${n1(odAvg)}</div><div class="s">ngày / việc</div></div><div class="kpi"><div class="l">Trễ lâu nhất</div><div class="v">${od[0]?.d.tre || 0}</div><div class="s">ngày</div></div><div class="kpi"><div class="l">Việc P1 đang trễ</div><div class="v s-qh">${od.filter(r => r.t.uu === "P1").length}</div></div></div>
     ${matrix(od)}<h2 style="margin-top:16px">Danh sách việc đang trễ</h2>${list(od.slice(0, 20), ["ma", "uu", "bp", "pic", "ten", "vm", "dl", "tre"], "Không có việc trễ")}</div>`;
 }
@@ -214,25 +246,25 @@ function vHQ() {
   const tbl = (L, lab) => `<div class="scroll"><table><thead><tr><th>${lab}</th><th class="n">Tổng đến hạn</th><th class="n">Đã HT</th><th class="n">Tỷ lệ HT</th><th class="n">Đúng hạn</th><th class="n">Quá hạn</th><th class="n">Trễ TB</th><th class="n">Tiến độ TS</th><th class="n">HT P1</th><th class="n">Ngân sách</th><th class="n">Điểm</th><th>Loại</th><th class="n">Hạng</th></tr></thead><tbody>${[...L, { n: "Toàn hệ thống", s: S, tot: 1 }].map(x => { const s = x.s, e = !s.C; return `<tr${x.tot ? ' style="font-weight:700"' : ""}><td>${x.tot || lab === "Bộ phận" ? esc(x.n) : ochip(x.n)}</td><td class="n">${s.C || 0}</td><td class="n">${e ? "–" : s.D}</td><td class="n">${e ? "–" : pc(s.E)}</td><td class="n">${e ? "–" : pc(s.F)}</td><td class="n">${e ? "–" : s.QH}</td><td class="n">${e ? "–" : n1(s.treTB)}</td><td class="n">${e ? "–" : pc(s.tienW)}</td><td class="n">${e ? "–" : pc(s.P1)}</td><td class="n">${e ? "–" : pc(s.NS)}</td><td class="n"><b>${e ? "–" : n1(s.L)}</b></td><td>${e ? "–" : `<span class="tag g-${s.M}" style="border:0">${s.M}</span>`}</td><td class="n">${x.tot ? "–" : x.rank || "–"}</td></tr>`; }).join("")}</tbody></table></div>`;
   const rk = B.filter(x => x.s.C).sort((a, b) => b.s.L - a.s.L), oq = [...O].sort((a, b) => (b.s.QH || 0) - (a.s.QH || 0))[0];
   const tg = +CFG.p.muctieu;
-  const bars = B.map(x => `<div class="hb"><span>${esc(x.n)}</span><div class="t">${x.s.C ? `<i class="g-${x.s.M}" style="width:${x.s.L}%;background:${x.s.L >= tg ? "var(--ht)" : x.s.L >= CFG.p.c ? "var(--sd)" : "var(--qh)"}"></i>` : ""}<s style="left:${tg}%"></s></div><b class="n">${x.s.C ? n1(x.s.L) : "–"}</b></div>`).join("");
+  const bars = B.map(x => `<div class="hb"><span>${esc(x.n)}</span><div class="t">${x.s.C ? `<i style="width:${x.s.L}%;background:${x.s.L >= tg ? "var(--ht)" : x.s.L >= CFG.p.c ? "var(--sd)" : "var(--qh)"}"></i>` : ""}<s style="left:${tg}%"></s></div><b class="n">${x.s.C ? n1(x.s.L) : "–"}</b></div>`).join("");
   const trend = CFG.bps.map(bp => { const cells = [...Array(12)].map((_, i) => { const g = P.kyRange("thang", nam, i + 1, CFG, D0); const s = P.score(inR(A, g).filter(r => r.t.bp === bp.ten), CFG); return s.C ? `<td class="g-${s.M}">${n1(s.L)}</td>` : "<td></td>"; }); return `<tr><td>${esc(bp.ten)}</td>${cells.join("")}</tr>`; }).join("");
   const ys = years();
   const ytr = [...CFG.bps.map(b => b.ten), null].map(bp => `<tr${bp ? "" : ' style="font-weight:700"'}><td>${esc(bp || "Toàn hệ thống")}</td>${ys.map(yy => { const g = P.kyRange("nam", yy, 0, CFG, D0); const s = P.score(inR(A, g).filter(r => !bp || r.t.bp === bp), CFG); return `<td>${s.C ? pc(s.F) : ""}</td>`; }).join("")}</tr>`).join("");
   const soOpts = loai === "quy" ? [1, 2, 3, 4].map(i => ({ v: i, l: "Quý " + i })) : [...Array(12)].map((_, i) => ({ v: i + 1, l: "Tháng " + (i + 1) }));
   return `<h1>${S.C ? `Điểm toàn hệ thống ${n1(S.L)}, xếp loại ${S.M}` : "Chưa có việc đến hạn trong kỳ này"}</h1><p class="sub">Tính trên việc có deadline trong kỳ, không gồm hủy, cắt tại ngày mốc ${fDn(D0)}. Điểm = ${CFG.p.w.map((w, i) => Math.round(w * 100) + "% " + ["đúng hạn", "hoàn thành", "tiến độ có trọng số", "hoàn thành P1", "tuân thủ ngân sách"][i]).join(" + ")}.</p>
-  <div class="row card" style="padding:12px">
+  <div class="row" style="margin-bottom:18px;align-items:end">
     <label class="small muted">Loại kỳ <select id="hqLoai">${opts([{ v: "thang", l: "Tháng" }, { v: "quy", l: "Quý" }, { v: "nam", l: "Năm" }, { v: "toan", l: "Toàn kỳ" }], loai)}</select></label>
     ${loai !== "toan" ? `<label class="small muted">Năm <select id="hqNam">${opts(ys, nam)}</select></label>` : ""}
     ${loai === "thang" || loai === "quy" ? `<label class="small muted">Kỳ <select id="hqSo">${opts(soOpts, so)}</select></label>` : ""}
-    <span class="small muted">${rg ? fDn(rg[0]) + " → " + fDn(rg[1]) : "Kỳ chưa tới ngày mốc"}</span>
+    <span class="small muted">${rg ? "Từ " + fDn(rg[0]) + " đến " + fDn(rg[1]) : "Kỳ chưa tới ngày mốc"}</span>
   </div>
-  <div class="kpis">
-    <div class="kpi"><div class="l">Bộ phận dẫn đầu</div><div class="v" style="font-size:20px">${rk[0] ? esc(rk[0].n) : "–"}</div><div class="s">${rk[0] ? n1(rk[0].s.L) + " điểm" : ""}</div></div>
-    <div class="kpi"><div class="l">Cần cải thiện</div><div class="v" style="font-size:20px">${rk.length > 1 ? esc(rk[rk.length - 1].n) : "–"}</div><div class="s">${rk.length > 1 ? n1(rk[rk.length - 1].s.L) + " điểm" : ""}</div></div>
-    <div class="kpi"><div class="l">Outlet nhiều quá hạn nhất</div><div class="v" style="font-size:20px">${oq && oq.s.QH ? esc(oq.n) : "–"}</div><div class="s">${oq && oq.s.QH ? oq.s.QH + " việc" : ""}</div></div>
-    <div class="kpi hero"><div class="l">Điểm toàn hệ thống</div><div class="v">${S.C ? n1(S.L) : "–"}</div><div class="s">${S.C ? "Xếp loại " + S.M + " · mục tiêu " + tg : ""}</div></div>
+  <div class="kpis k4">
+    <div class="kpi"><div class="l">Điểm toàn hệ thống</div><div class="v">${S.C ? n1(S.L) : "–"}</div><div class="s">${S.C ? "Xếp loại " + S.M + " · mục tiêu " + tg : ""}</div></div>
+    <div class="kpi"><div class="l">Bộ phận dẫn đầu</div><div class="v t">${rk[0] ? esc(rk[0].n) : "–"}</div><div class="s">${rk[0] ? n1(rk[0].s.L) + " điểm" : ""}</div></div>
+    <div class="kpi"><div class="l">Cần cải thiện</div><div class="v t">${rk.length > 1 ? esc(rk[rk.length - 1].n) : "–"}</div><div class="s">${rk.length > 1 ? n1(rk[rk.length - 1].s.L) + " điểm" : ""}</div></div>
+    <div class="kpi"><div class="l">Outlet nhiều quá hạn nhất</div><div class="v t">${oq && oq.s.QH ? esc(oq.n) : "–"}</div><div class="s">${oq && oq.s.QH ? oq.s.QH + " việc" : ""}</div></div>
   </div>
-  <div class="card"><h2>Điểm theo bộ phận</h2>${bars}<p class="note">Vạch đứt = điểm mục tiêu ${tg}. Xếp loại: A ≥ ${CFG.p.a}, B ≥ ${CFG.p.b}, C ≥ ${CFG.p.c}, dưới đó D.</p></div>
+  <div class="card"><h2>Điểm theo bộ phận</h2>${bars}<p class="note">Vạch dọc là điểm mục tiêu ${tg}. Xếp loại: A ≥ ${CFG.p.a}, B ≥ ${CFG.p.b}, C ≥ ${CFG.p.c}, dưới đó D.</p></div>
   <div class="card"><h2>Hiệu quả theo bộ phận</h2>${tbl(B, "Bộ phận")}</div>
   <div class="card"><h2>Hiệu quả theo outlet</h2>${tbl(O, "Outlet")}</div>
   <div class="card"><h2>Xu hướng điểm 12 tháng năm ${nam}</h2><div class="scroll"><table class="mx"><thead><tr><th>Bộ phận</th>${[...Array(12)].map((_, i) => `<th>T${String(i + 1).padStart(2, "0")}</th>`).join("")}</tr></thead><tbody>${trend}</tbody></table></div></div>
@@ -246,8 +278,6 @@ function cvRows() {
   if (v === "me") rs = rs.filter(r => st.me && r.t.pic === st.me);
   else if (v === "duyet") rs = rs.filter(r => st.me && r.t.duyet === st.me);
   else if (v === "loi") rs = rs.filter(r => r.d.loi !== "OK");
-  else if (v.startsWith("bp:")) rs = rs.filter(r => r.t.bp === v.slice(3));
-  else if (v.startsWith("o:")) rs = rs.filter(r => r.t.outlet === v.slice(2));
   if (st.cvSys) rs = rs.filter(r => st.cvSys === "sd" ? r.d.co === "Sắp đến hạn" : st.cvSys === "sk" ? r.d.sys === "Sắp triển khai" : P.grp(r.d.sys) === st.cvSys);
   if (st.cvUu) rs = rs.filter(r => r.t.uu === st.cvUu);
   const q = (st.q || "").trim().toLowerCase();
@@ -262,21 +292,21 @@ function cvRows() {
 }
 function vCV() {
   const rs = cvRows(), err = rs.filter(r => r.d.loi !== "OK").length;
-  const tabs = [["all", "Tất cả"], ["me", "Việc của tôi"], ["duyet", "Tôi phê duyệt"], ["loi", "Có lỗi dữ liệu"], ...CFG.bps.map(b => ["bp:" + b.ten, b.ten]), ...CFG.outlets.filter(o => o.ma !== "ALL").map(o => ["o:" + o.ten, o.ten])];
+  const tabs = [["all", "Tất cả"], ["me", "Việc của tôi"], ["duyet", "Tôi phê duyệt"], ["loi", "Có lỗi dữ liệu"]];
   const sysF = [{ v: "dx", l: "Đang xử lý" }, { v: "qh", l: "Quá hạn" }, { v: "sd", l: "Sắp đến hạn" }, { v: "sk", l: "Sắp triển khai" }, { v: "ct", l: "Chưa triển khai" }, { v: "ht", l: "Hoàn thành" }, { v: "huy", l: "Hủy" }];
   let body;
   if (loaded && !TASKS.size) body = emptyAll();
   else if (st.mode === "kanban") {
     const cols = ["ct", "dx", "qh", "ht", "huy"];
-    body = `<div class="kb">${cols.map(k => { const it = rs.filter(r => P.grp(r.d.sys) === k); return `<div class="col"><b class="${"s-" + k}">${SYS[k]}</b> <span class="muted small">${it.length}</span>${it.slice(0, 80).map(r => `<div class="it" style="--c:${esc(ocol(r.t.outlet))}" data-open="${esc(r.t.id)}"><div class="small muted">${esc(r.t.id)} · ${esc(r.t.uu)}</div><div>${esc(r.t.ten)}</div><div class="pr small" style="margin-top:6px"><div class="bar" style="flex:1"><i style="width:${Math.round(r.d.tienHL * 100)}%"></i></div><span>${pc(r.d.tienHL)}</span></div><div class="small muted">${esc(r.t.pic || "Chưa có PIC")} · ${fD(r.t.dlkh)}</div></div>`).join("")}</div>`; }).join("")}</div>`;
+    body = `<div class="kb">${cols.map(k => { const it = rs.filter(r => P.grp(r.d.sys) === k); return `<div class="col"><b class="${"s-" + k}">${SYS[k]}</b> <span class="muted small">${it.length}</span>${it.slice(0, 80).map(r => `<button class="it" data-open="${esc(r.t.id)}"><span class="small">${ochip(r.t.outlet)}</span><div class="nm" style="margin:4px 0 6px">${esc(r.t.ten)}</div><div class="small muted">${esc(r.t.pic || "Chưa có PIC")}</div><div class="small muted">Hạn ${fD(r.t.dlkh)}, ${esc(r.t.uu)}</div><div class="pr" style="margin-top:6px"><div class="bar" style="flex:1"><i style="width:${Math.round(r.d.tienHL * 100)}%"></i></div><span>${pc(r.d.tienHL)}</span></div></button>`).join("")}</div>`; }).join("")}</div>`;
   } else {
     const show = rs.slice(0, st.lim);
-    body = rs.length ? `<div class="scroll card" style="padding:0"><table><thead><tr><th>Mã CV</th><th>Hạng mục công việc</th><th>Outlet</th><th>Bộ phận</th><th>PIC</th><th>ƯT</th><th>BĐ KH</th><th>Deadline</th><th style="min-width:130px">Tiến độ</th><th>Trạng thái</th><th>Cờ</th><th>Kiểm tra</th></tr></thead><tbody>${show.map(r => `<tr class="click" data-open="${esc(r.t.id)}"><td style="white-space:nowrap"><b>${esc(r.t.id)}</b></td><td style="padding-left:${8 + r.dp * 18}px;min-width:220px">${r.dp ? '<span class="muted">└ </span>' : ""}${esc(r.t.ten)}${(r.t.appr || "").startsWith("Chờ") ? ` <span class="tag s-sd">${esc(r.t.appr)}</span>` : ""}</td><td>${ochip(r.t.outlet)}</td><td>${esc(r.t.bp)}</td><td>${esc(r.t.pic)}</td><td>${esc(r.t.uu)}</td><td style="white-space:nowrap">${fD(r.t.bdkh)}</td><td style="white-space:nowrap">${fD(r.t.dlkh)}</td><td><div class="pr"><div class="bar" style="flex:1"><i style="width:${Math.round(r.d.tienHL * 100)}%"></i></div><span>${pc(r.d.tienHL)}</span></div></td><td><span class="tag ${sysCls(r.d.sys)}">${esc(r.d.sys)}</span></td><td class="${coCls(r.d.co)}" style="white-space:nowrap">${r.d.co === "Bình thường" ? "" : esc(r.d.co)}${r.d.tre > 0 ? " · " + r.d.tre + "n" : ""}</td><td>${r.d.loi === "OK" ? '<span class="s-ht">✓</span>' : `<span class="tag s-qh">${esc(r.d.loi)}</span>`}</td></tr>`).join("")}</tbody></table></div>${rs.length > st.lim ? `<div class="row" style="justify-content:center"><button data-act="more">Xem thêm ${Math.min(300, rs.length - st.lim)} việc</button></div>` : ""}` : `<div class="card empty">Không có việc khớp bộ lọc.</div>`;
+    body = rs.length ? `<div class="scroll tl card pad"><table><thead><tr><th>Việc</th><th>Outlet</th><th>Bộ phận</th><th>PIC</th><th>Ưu tiên</th><th>Bắt đầu</th><th>Deadline</th><th style="min-width:120px">Tiến độ</th><th>Trạng thái</th></tr></thead><tbody>${show.map(r => `<tr class="click" tabindex="0" data-open="${esc(r.t.id)}"><td class="c-ten" style="padding-left:${r.dp * 22}px;min-width:260px"><span class="nm">${esc(r.t.ten)}</span><span class="id">${esc(r.t.id)}${r.dp ? ", việc con" : ""}</span></td><td>${ochip(r.t.outlet)}</td><td>${esc(r.t.bp)}</td><td>${esc(r.t.pic)}</td><td>${esc(r.t.uu)}</td><td class="nw c-bd">${fD(r.t.bdkh)}</td><td class="nw c-dl">${fD(r.t.dlkh)}</td><td class="c-tien"><div class="pr"><div class="bar" style="flex:1"><i style="width:${Math.round(r.d.tienHL * 100)}%"></i></div><span>${pc(r.d.tienHL)}</span></div></td><td><span class="tag ${sysCls(r.d.sys)}">${esc(r.d.sys)}${r.d.tre > 0 ? ", " + r.d.tre + " ngày" : ""}</span>${r.d.co === "Sắp đến hạn" ? `<div class="small s-sd">Sắp đến hạn</div>` : ""}${(r.t.appr || "").startsWith("Chờ") ? `<div class="small s-sd">${esc(r.t.appr)}</div>` : ""}${r.d.loi === "OK" ? "" : `<div class="small s-qh">${esc(r.d.loi)}</div>`}</td></tr>`).join("")}</tbody></table></div>${rs.length > st.lim ? `<div class="row" style="justify-content:center"><button data-act="more">Xem thêm ${Math.min(300, rs.length - st.lim)} việc</button></div>` : ""}` : `<div class="card empty">Không có việc khớp bộ lọc.</div>`;
   }
-  return `<div class="row"><h1 style="flex:1">Công việc</h1>${can("create") ? `<button class="pri" data-act="new">+ Thêm việc</button>` : ""}<button data-act="export">Xuất Excel</button></div>
-  <p class="sub">Số việc: ${rs.length} · Dòng lỗi: <b class="${err ? "s-qh" : ""}">${err}</b>${(st.cv === "me" || st.cv === "duyet") && !st.me ? " · Chọn chức danh của bạn ở góc trên để lọc." : ""}</p>
+  return `<div class="row"><h1 style="flex:1">Công việc</h1>${can("create") ? `<button class="pri" data-act="new">Thêm việc</button>` : ""}<button data-act="export">Xuất Excel</button></div>
+  <p class="sub">${rs.length} việc${err ? `, <b class="s-qh">${err} việc có lỗi dữ liệu</b>` : ""}${(st.cv === "me" || st.cv === "duyet") && !st.me ? ". Chọn chức danh của bạn ở góc trên để lọc." : ""}</p>
   <div class="tabs">${tabs.map(([v, l]) => `<button data-cv="${esc(v)}" class="${st.cv === v ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
-  <div class="row" style="margin-bottom:12px"><input id="q" placeholder="Tìm mã, tên, PIC, vướng mắc…" value="${esc(st.q)}" style="max-width:320px"><select id="cvSys" style="width:auto">${opts(sysF, st.cvSys, "Mọi trạng thái")}</select><select id="cvUu" style="width:auto">${opts(CFG.uus.map(u => ({ v: u.ma, l: u.ma + " · " + u.mota })), st.cvUu, "Mọi ưu tiên")}</select><span class="sp"></span><div class="tabs" style="margin:0"><button data-mode="bang" class="${st.mode !== "kanban" ? "on" : ""}">Bảng</button><button data-mode="kanban" class="${st.mode === "kanban" ? "on" : ""}">Kanban</button></div></div>
+  <div class="row flt" style="margin-bottom:12px"><input id="q" aria-label="Tìm công việc" placeholder="Tìm mã, tên, PIC, vướng mắc…" value="${esc(st.q)}" style="max-width:320px"><select id="cvSys" aria-label="Trạng thái" style="width:auto">${opts(sysF, st.cvSys, "Mọi trạng thái")}</select><select id="cvUu" aria-label="Ưu tiên" style="width:auto">${opts(CFG.uus.map(u => ({ v: u.ma, l: u.ma + " · " + u.mota })), st.cvUu, "Mọi ưu tiên")}</select><span class="sp"></span><div class="tabs" style="margin:0"><button data-mode="bang" class="${st.mode !== "kanban" ? "on" : ""}">Bảng</button><button data-mode="kanban" class="${st.mode === "kanban" ? "on" : ""}">Kanban</button></div></div>
   ${body}`;
 }
 
@@ -291,12 +321,11 @@ function vGantt() {
     .sort((p, q) => p.t.outlet.localeCompare(q.t.outlet) || p.d.N - q.d.N).slice(0, 200);
   const months = [...Array(span)].map((_, i) => { const d = Date.UTC(sY, sM + i, 1) / P.MS; return `<span style="left:${x(d)}%">T${new Date(d * P.MS).getUTCMonth() + 1}/${new Date(d * P.MS).getUTCFullYear()}</span>`; }).join("");
   let last = "";
-  const rows = rs.map(r => { const c = ocol(r.t.outlet); const hd = r.t.outlet !== last ? (last = r.t.outlet, `<div class="gr" style="background:var(--card2)"><div class="lb"><b>${esc(r.t.outlet)}</b></div><div></div></div>`) : "";
+  const rows = rs.map(r => { const c = ocol(r.t.outlet); const hd = r.t.outlet !== last ? (last = r.t.outlet, `<div class="gr o"><div class="lb"><b>${ochip(r.t.outlet)}</b></div><div></div></div>`) : "";
     const ae = r.d.Q ?? (r.d.P != null ? Math.min(D0, b) : null);
-    return hd + `<div class="gr"><div class="lb" data-open="${esc(r.t.id)}" title="${esc(r.t.ten)}">${esc(r.t.id)} · ${esc(r.t.ten)}</div><div class="tr">${D0 >= a && D0 <= b ? `<s class="gn" style="left:${x(D0)}%"></s>` : ""}<i class="pl" style="left:${x(r.d.N)}%;width:${Math.max(.6, x(r.d.O + 1) - x(r.d.N))}%;background:${esc(c)}"></i>${r.d.P != null && ae != null ? `<i class="ac" style="left:${x(r.d.P)}%;width:${Math.max(.6, x(ae + 1) - x(r.d.P))}%;background:${r.d.sys === "Quá hạn" ? "var(--qh)" : "var(--ink)"}"></i>` : ""}</div></div>`; }).join("");
-  const now = D0 >= a && D0 <= b ? `<div class="gnow" style="left:calc(min(260px,30%) + (100% - min(260px,30%)) * ${x(D0) / 100})"></div>` : "";
-  return `<h1>Gantt ${span} tháng từ T${sM + 1}/${sY}</h1><p class="sub">Thanh mờ = kế hoạch (màu outlet) · thanh đậm = thực tế (đỏ khi quá hạn) · vạch đỏ = ngày mốc. Chọn Năm/Tháng ở thanh lọc để đổi khoảng thời gian. Hiện tối đa 200 việc.</p>
-  <div class="card">${rs.length ? `<div class="gr" style="border:0"><div></div><div class="gh">${months}</div></div><div class="gantt">${rows}</div>` : `<div class="empty">Không có việc trong khoảng này.</div>`}</div>`;
+    return hd + `<div class="gr"><button class="lb" data-open="${esc(r.t.id)}" title="${esc(r.t.id + " " + r.t.ten)}">${esc(r.t.ten)}</button><div class="tr">${D0 >= a && D0 <= b ? `<s class="gn" style="left:${x(D0)}%"></s>` : ""}<i class="pl" style="left:${x(r.d.N)}%;width:${Math.max(.6, x(r.d.O + 1) - x(r.d.N))}%;background:${esc(c)}"></i>${r.d.P != null && ae != null ? `<i class="ac" style="left:${x(r.d.P)}%;width:${Math.max(.6, x(ae + 1) - x(r.d.P))}%;background:${r.d.sys === "Quá hạn" ? "var(--qh)" : "var(--ink)"}"></i>` : ""}</div></div>`; }).join("");
+  return `<h1>Gantt ${span} tháng từ T${sM + 1}/${sY}</h1><p class="sub">Thanh trên là kế hoạch, thanh dưới là thực tế và chuyển đỏ khi quá hạn. Vạch đỏ là ngày mốc. Chọn năm, tháng để đổi khoảng thời gian; hiện tối đa 200 việc.</p>
+  <div class="card">${rs.length ? `<div class="gr"><div></div><div class="gh">${months}</div></div><div class="gantt">${rows}</div>` : `<div class="empty">Không có việc trong khoảng này.</div>`}</div>`;
 }
 
 /* ---------- PHÊ DUYỆT ---------- */
@@ -305,8 +334,8 @@ function vApr() {
   if (st.aprMine && st.me) rs = rs.filter(r => r.t.duyet === st.me);
   rs.sort(sortCode);
   return `<h1>${rs.length ? rs.length + " việc chờ phê duyệt" : "Không có việc chờ duyệt"}</h1><p class="sub">${st.me ? `Đang xem với chức danh <b>${esc(st.me)}</b>.` : "Chọn chức danh của bạn ở góc trên để xem đúng hàng chờ của mình."} <label class="small"><input type="checkbox" id="aprMine" style="width:auto;min-height:0" ${st.aprMine ? "checked" : ""}> Chỉ việc giao cho tôi duyệt</label></p>
-  ${rs.map(r => `<div class="card" style="border-left:4px solid ${esc(ocol(r.t.outlet))}"><div class="row"><b>${esc(r.t.id)}</b><span class="tag s-sd">${esc(r.t.appr)}</span><span class="muted small">Người duyệt: ${esc(r.t.duyet)}</span></div><div style="font-size:17px;margin:6px 0">${esc(r.t.ten)}</div><div class="small muted">${esc(r.t.outlet)} · ${esc(r.t.bp)} · PIC ${esc(r.t.pic || "–")} · ${esc(r.t.uu)} · KH ${fD(r.t.bdkh)} → ${fD(r.t.dlkh)}${r.t.dlDX ? ` · <b class="s-sd">xin dời đến ${fD(r.t.dlDX)}</b>` : ""}${r.t.lyDo ? " · lý do: " + esc(r.t.lyDo) : ""}</div>
-  ${canAprT(r.t) ? `<div class="row" style="margin-top:10px"><input id="ly_${esc(r.t.id)}" placeholder="Ghi chú (bắt buộc khi từ chối)" style="max-width:360px"><button class="pri" data-apr="ok" data-id="${esc(r.t.id)}">Duyệt</button><button class="dan" data-apr="no" data-id="${esc(r.t.id)}">Từ chối</button><button class="ghost" data-open="${esc(r.t.id)}">Xem chi tiết</button></div>` : ""}</div>`).join("")}`;
+  ${rs.map(r => `<div class="card apr"><div><div class="row small muted">${ochip(r.t.outlet)}<span>${esc(r.t.id)}</span></div><h2>${esc(r.t.ten)}</h2><p style="margin:0 0 6px"><b class="s-sd">${r.t.dlDX ? `Xin dời hạn đến ${fD(r.t.dlDX)}` : esc(r.t.appr)}</b>, người duyệt là ${esc(r.t.duyet)}</p><div class="small muted">${esc(r.t.bp)}, ${esc(r.t.pic || "chưa có PIC")}, ${esc(r.t.uu)}. Kế hoạch ${fD(r.t.bdkh)} đến ${fD(r.t.dlkh)}.${r.t.lyDo ? " Lý do: " + esc(r.t.lyDo) : ""}</div></div>
+  <div class="row">${canAprT(r.t) ? `<input id="ly_${esc(r.t.id)}" aria-label="Ghi chú phê duyệt" placeholder="Ghi chú (bắt buộc khi từ chối)"><button class="pri" data-apr="ok" data-id="${esc(r.t.id)}">Duyệt</button><button class="dan" data-apr="no" data-id="${esc(r.t.id)}">Từ chối</button>` : ""}<button class="ghost" data-open="${esc(r.t.id)}">Xem chi tiết</button></div></div>`).join("")}`;
 }
 async function approve(id, ok) {
   const t0 = TASKS.get(id); if (!t0) return; const note = ($("ly_" + id)?.value || "").trim();
@@ -325,10 +354,10 @@ async function approve(id, ok) {
 function vCfg() {
   const p = CFG.p, dis = can("settings") ? "" : " disabled";
   const tabs = SELF && can("users") ? `<div class="tabs">${[["danh-muc", "Danh mục"], ["users", "Người dùng"], ["roles", "Vai trò"]].map(([k, l]) => `<button data-cfgtab="${k}" class="${k === cfgTab ? "on" : ""}">${l}</button>`).join("")}</div>` : "";
-  if (tabs && cfgTab !== "danh-muc") return `<h1>Danh mục &amp; cài đặt</h1>${tabs}<div id="axs"></div>`;
+  if (tabs && cfgTab !== "danh-muc") return `<h1>Cài đặt</h1>${tabs}<div id="axs"></div>`;
   const ta = (id, v, h) => `<label class="w2">${h}<textarea id="${id}" rows="6"${dis}>${esc(v)}</textarea></label>`;
   const nSample = [...TASKS.values()].filter(t => t.sample).length;
-  return `<h1>Danh mục &amp; cài đặt</h1><p class="sub">Thay đổi ở đây áp dụng cho mọi người dùng ngay khi lưu.</p>${tabs}
+  return `<h1>Cài đặt</h1><p class="sub">Thay đổi ở đây áp dụng cho mọi người dùng ngay khi lưu.</p>${tabs}
   <div class="card"><h2>Tham số hệ thống</h2><div class="form">
     <label>Ngày bắt đầu kỳ báo cáo<input type="date" id="p_batDau" value="${esc(p.batDau)}"${dis}></label>
     <label>Ngày kết thúc kỳ báo cáo<input type="date" id="p_ketThuc" value="${esc(p.ketThuc)}"${dis}></label>
@@ -395,11 +424,12 @@ function selftest() {
 
 /* ---------- FORM CÔNG VIỆC ---------- */
 const FL = { cap: "Cấp công việc", parent: "Mã cha", outlet: "Outlet", bp: "Bộ phận chủ trì", bpph: "Bộ phận phối hợp", nhom: "Nhóm công việc", ten: "Tên hạng mục", deliv: "Kết quả đầu ra", kpi: "KPI", uu: "Ưu tiên", pic: "PIC", duyet: "Người phê duyệt", bdkh: "Ngày BĐ KH", dlkh: "Deadline KH", bdtt: "Ngày BĐ TT", httt: "Ngày HT TT", tien: "% Tiến độ", tt: "Trạng thái", nskh: "Ngân sách KH", cptt: "Chi phí TT", vuong: "Vướng mắc", link: "Link tài liệu" };
-let cur = null;
+let cur = null, back = null;
 function openTask(id, preset) {
   const t = id ? TASKS.get(id) : null;
   if (id && !t) return;
-  const v = t ? JSON.parse(JSON.stringify(t)) : Object.assign({ cap: "Đầu việc", outlet: st.outlet || (st.cv.startsWith("o:") ? st.cv.slice(2) : ""), bp: st.bp || (st.cv.startsWith("bp:") ? st.cv.slice(3) : st.cv.startsWith("o:") ? "Vận hành Outlet" : ""), uu: "P3", tt: "Chưa bắt đầu", tien: 0, bpph: [] }, preset || {});
+  const v = t ? JSON.parse(JSON.stringify(t)) : Object.assign({ cap: "Đầu việc", outlet: st.outlet, bp: st.bp, uu: "P3", tt: "Chưa bắt đầu", tien: 0, bpph: [] }, preset || {});
+  if (!cur) back = document.activeElement;
   cur = { id, v };
   const lockBp = SELF && ME && ME.bp;
   if (!t && lockBp) v.bp = ME.bp;
@@ -410,10 +440,10 @@ function openTask(id, preset) {
   const inp = (k, type, extra) => `<input id="f_${k}" type="${type}" value="${esc(v[k] ?? "")}"${extra || ""}${dis}>`;
   const ta = k => `<textarea id="f_${k}" rows="3"${dis}>${esc(v[k] ?? "")}</textarea>`;
   const parents = [...TASKS.values()].filter(x => x.id !== id && x.cap !== "Đầu việc").sort((a, b) => a.id.localeCompare(b.id)).map(x => ({ v: x.id, l: x.id + " · " + x.ten }));
-  $("pn").innerHTML = `<div class="row"><h2 style="flex:1;margin:0;font-size:20px">${t ? esc(t.id) : "Thêm công việc"}</h2><button class="ghost" data-act="close" aria-label="Đóng">✕</button></div>
+  $("pn").innerHTML = `<div class="row"><h2 style="flex:1;margin:0;font-size:20px">${t ? esc(t.id) : "Thêm công việc"}</h2><button class="ghost" data-act="close" >Đóng</button></div>
   ${t && t.appr ? `<p class="small"><span class="tag ${t.appr === "Đã duyệt" ? "s-ht" : t.appr === "Từ chối" ? "s-qh" : "s-sd"}">${esc(t.appr)}</span>${t.dlDX ? ` · xin dời deadline đến ${fD(t.dlDX)}` : ""}${t.dlGoc ? ` · deadline gốc ${fD(t.dlGoc)}` : ""}</p>` : ""}
   <div id="autoBox"></div><div id="fMsg"></div>
-  ${roBp ? `<p class="msg">Việc của bộ phận <b>${esc(t.bp)}</b>. Tài khoản của bạn thuộc bộ phận <b>${esc(ME.bp)}</b> nên chỉ xem được.${CFG.bps.some(b => b.ten === ME.bp) ? "" : ` <b>Lưu ý:</b> "${esc(ME.bp)}" không khớp tên bộ phận nào trong danh mục, nhờ quản trị sửa ở Cài đặt, tab Người dùng.`}</p>` : t && canWrite && !outOk(t.outlet) ? `<p class="msg">Việc của outlet <b>${esc(t.outlet)}</b>. Vai trò <b>${esc(ME.roleName)}</b> chỉ xem được.</p>` : ""}${t && !ro ? `<div class="row" style="margin-bottom:8px"><button data-act="doneToday">Hoàn thành hôm nay</button>${can("create") ? `<button data-act="child">+ Việc con</button>` : ""}</div>` : ""}
+  ${roBp ? `<p class="msg">Việc của bộ phận <b>${esc(t.bp)}</b>. Tài khoản của bạn thuộc bộ phận <b>${esc(ME.bp)}</b> nên chỉ xem được.${CFG.bps.some(b => b.ten === ME.bp) ? "" : ` <b>Lưu ý:</b> "${esc(ME.bp)}" không khớp tên bộ phận nào trong danh mục, nhờ quản trị sửa ở Cài đặt, tab Người dùng.`}</p>` : t && canWrite && !outOk(t.outlet) ? `<p class="msg">Việc của outlet <b>${esc(t.outlet)}</b>. Vai trò <b>${esc(ME.roleName)}</b> chỉ xem được.</p>` : ""}${t && !ro ? `<div class="row" style="margin-bottom:8px"><button data-act="doneToday">Hoàn thành hôm nay</button>${can("create") ? `<button data-act="child">Thêm việc con</button>` : ""}</div>` : ""}
   <div class="form">
     <label class="w2"><span class="req">Tên hạng mục công việc</span><input id="f_ten" maxlength="120" value="${esc(v.ten || "")}" placeholder="Bắt đầu bằng động từ, tối đa 120 ký tự"${dis}></label>
     <label><span class="req">Outlet</span>${sel("outlet", ro ? CFG.outlets.map(o => o.ten) : myOuts(), "Chọn")}</label>
@@ -441,7 +471,7 @@ function openTask(id, preset) {
     <label class="w2">Link tài liệu (mỗi dòng một link)${ta("link")}</label>
   </div>
   ${(v.link || "").split(/\s+/).filter(u => /^https:\/\//.test(u)).map(u => `<div class="small"><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></div>`).join("")}
-  ${!ro ? `<div class="row" style="margin-top:16px;position:sticky;bottom:0;background:var(--bg);padding:10px 0"><button class="pri" data-act="saveTask">${t ? "Lưu thay đổi" : "Tạo công việc"}</button><button data-act="close">Đóng</button><span class="sp"></span>${t && canDelT(t) ? `<button class="dan" data-act="delTask">Xoá</button>` : ""}</div>` : ""}
+  ${!ro ? `<div class="row" style="margin-top:16px;position:sticky;bottom:0;background:var(--bg);padding:12px 0"><button class="pri" data-act="saveTask">${t ? "Lưu thay đổi" : "Tạo công việc"}</button><button data-act="close">Đóng</button><span class="sp"></span>${t && canDelT(t) ? `<button class="dan" data-act="delTask">Xoá</button>` : ""}</div>` : ""}
   ${t && t.log?.length ? `<div class="sec" style="border:0">Nhật ký thay đổi</div>${[...t.log].reverse().map(l => `<div class="log"><span class="muted">${esc(new Date(l.at).toLocaleString("vi-VN"))} · ${esc(l.by || "")}</span><br>${esc(l.msg)}</div>`).join("")}` : ""}`;
   $("drawer").classList.add("open");
   $("pn").oninput = $("pn").onchange = () => liveCheck();
@@ -471,7 +501,7 @@ function liveCheck() {
   if (!cur) return; const v = readForm(), d = P.derive(v, CFG, D0);
   const f = (l, x) => `<div><span class="muted">${l}</span><b>${x}</b></div>`;
   const code = cur.id || (CFG.bps.find(b => b.ten === v.bp)?.ma || "XXX") + "-" + (CFG.outlets.find(o => o.ten === v.outlet)?.ma || "XXX") + "-…";
-  $("autoBox").innerHTML = `<div class="auto">${f("Mã CV", esc(code))}${f("Trạng thái hệ thống", `<span class="${sysCls(d.sys)}">${esc(d.sys)}</span>`)}${f("Cờ", `<span class="${coCls(d.co)}">${esc(d.co)}</span>`)}${f("Số ngày trễ", d.tre ?? "–")}${f("Số ngày KH", d.soNgay ?? "–")}${f("Chênh lệch ngân sách", d.ns == null ? "–" : pc(d.ns))}${f("Kiểm tra", d.loi === "OK" ? '<span class="s-ht">✓ OK</span>' : `<span class="s-qh">${esc(d.loi)}</span>`)}</div>`;
+  $("autoBox").innerHTML = `<div class="auto">${f("Mã CV", esc(code))}${f("Trạng thái hệ thống", `<span class="${sysCls(d.sys)}">${esc(d.sys)}</span>`)}${f("Cờ", `<span class="${coCls(d.co)}">${esc(d.co)}</span>`)}${f("Số ngày trễ", d.tre ?? "–")}${f("Số ngày KH", d.soNgay ?? "–")}${f("Chênh lệch ngân sách", d.ns == null ? "–" : pc(d.ns))}${f("Kiểm tra", d.loi === "OK" ? '<span class="s-ht">Hợp lệ</span>' : `<span class="s-qh">${esc(d.loi)}</span>`)}</div>`;
   const tips = [];
   if (v.tien === 1 && v.tt !== "Hoàn thành") tips.push(`Tiến độ 100% nhưng chưa ở trạng thái Hoàn thành. <button data-act="doneToday" style="min-height:30px;padding:2px 10px">Đánh dấu hoàn thành hôm nay</button>`);
   if (v.httt && v.tt !== "Hoàn thành") tips.push(`Đã có ngày hoàn thành TT, nên chọn trạng thái Hoàn thành. <button data-act="setDone" style="min-height:30px;padding:2px 10px">Chọn Hoàn thành</button>`);
@@ -532,7 +562,12 @@ async function saveTask() {
   } catch (err) { toast(err?.code === "busy" ? "Đang có người tạo việc cùng mã, thử lại sau vài giây." : "Không lưu được."); }
   if (btn) btn.disabled = false;
 }
-function closeDrawer() { $("drawer").classList.remove("open"); cur = null; }
+function closeDrawer() {
+  $("drawer").classList.remove("open"); cur = null;
+  const b = back; back = null; if (!b) return;
+  const k = b.dataset?.open || b.dataset?.pick;
+  (b.isConnected ? b : k && $("main").querySelector(`[data-open="${CSS.escape(k)}"],[data-pick="${CSS.escape(k)}"]`))?.focus();
+}
 
 /* ---------- Excel ---------- */
 function loadXLSX() { return window.XLSX ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = SELF ? "vendor/xlsx-0.18.5.full.min.js" : "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
@@ -596,14 +631,15 @@ async function exportX(rows, name) {
 
 /* ---------- sự kiện ---------- */
 document.addEventListener("click", async e => {
-  const el = e.target.closest("[data-open],[data-act],[data-go],[data-cfgtab],[data-kpi],[data-flt],[data-cv],[data-mode],[data-day],[data-cell],[data-apr]");
+  const el = e.target.closest("[data-open],[data-pick],[data-act],[data-go],[data-cfgtab],[data-kpi],[data-flt],[data-cv],[data-mode],[data-day],[data-cell],[data-apr]");
   if (!el) return;
   const ds = el.dataset;
   if (ds.apr) return approve(ds.id, ds.apr === "ok");
   if (ds.open) return openTask(ds.open);
   if (ds.go) return go(ds.go);
-  if (ds.kpi != null && ds.kpi !== undefined && el.classList.contains("kpi")) return go("cong-viec", { cv: "all", cvSys: ds.kpi, q: "" });
-  if (ds.flt) { e.preventDefault(); return go("cong-viec", { cv: (ds.flt === "outlet" ? "o:" : "bp:") + ds.val, cvSys: "" }); }
+  if (ds.pick) { if (matchMedia("(max-width:900px)").matches) return openTask(ds.pick); return pick(ds.pick); }
+  if (ds.kpi != null) return go("cong-viec", { cv: "all", cvSys: ds.kpi, q: "" });
+  if (ds.flt) { e.preventDefault(); return go("cong-viec", { [ds.flt]: ds.val, cv: "all", cvSys: "" }); }
   if (ds.cv) { st.cv = ds.cv; st.lim = 300; save(); return render(); }
   if (ds.mode) { st.mode = ds.mode; save(); return render(); }
   if (ds.cfgtab) { cfgTab = ds.cfgtab; return render(); }
@@ -611,6 +647,7 @@ document.addEventListener("click", async e => {
   if (ds.cell) { e.preventDefault(); const [o, b] = ds.cell.split("|"); return go("cong-viec", { outlet: o, bp: b, cv: "all", cvSys: "" }); }
   const a = ds.act;
   if (a === "close") closeDrawer();
+  else if (a === "clearF") { Object.assign(st, { nam: "", thang: "", outlet: "", bp: "" }); save(); render(); }
   else if (a === "new") openTask(null);
   else if (a === "child" && cur) { const p = cur.v; closeDrawer(); openTask(null, { parent: p.id, outlet: p.outlet, bp: p.bp, nhom: p.nhom, cap: p.cap === "Dự án" ? "Hạng mục" : "Đầu việc" }); }
   else if (a === "saveTask") saveTask();
@@ -639,7 +676,10 @@ document.addEventListener("change", e => {
   if (id === "aprMine") { st.aprMine = e.target.checked; save(); render(); }
   if (id === "xf" && e.target.files[0]) readExcel(e.target.files[0]);
 });
-addEventListener("keydown", e => { if (e.key === "Escape") { if ($("modal").classList.contains("open")) $("modal").classList.remove("open"); else if (cur) closeDrawer(); } });
+addEventListener("keydown", e => {
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && e.target.dataset?.pick) { const q = [...document.querySelectorAll("[data-pick]")], n = q[q.indexOf(e.target) + (e.key === "ArrowDown" ? 1 : -1)]; if (n) { e.preventDefault(); n.focus(); if (!matchMedia("(max-width:900px)").matches) pick(n.dataset.pick); } }
+  if (e.key === "Enter" && e.target.matches?.("tr[tabindex]")) e.target.click();
+  if (e.key === "Escape") { if ($("modal").classList.contains("open")) $("modal").classList.remove("open"); else if (cur) closeDrawer(); else $("acc").open = false; } });
 addEventListener("claude:export", e => e.detail?.setRows?.("main table", cvRows().map(r => ({ "Mã CV": r.t.id, "Hạng mục": r.t.ten, "Outlet": r.t.outlet, "Bộ phận": r.t.bp, "PIC": r.t.pic, "Ưu tiên": r.t.uu, "Deadline": fD(r.t.dlkh), "Tiến độ": pc(r.d.tienHL), "Trạng thái": r.d.sys }))));
 
 /* ---------- Supabase (bản tự host) ---------- */
@@ -656,7 +696,7 @@ async function connectSupabase() {
   canWrite = m.perms.some(p => p !== "view");
   if (ME.cd) { st.me = ME.cd; lsSet("pmo.me", st.me); }
   $("ro").textContent = "Tài khoản của bạn chỉ có quyền xem.";
-  document.querySelector(".me").insertAdjacentHTML("afterend", `<span class="me">${esc(email)} · ${esc(m.roleName)}${ME.bp ? " · " + esc(ME.bp) : ""} <button class="ghost" data-act="pw" style="color:#B9BECD;min-height:30px;padding:2px 8px">Mật khẩu</button><button class="ghost" data-act="logout" style="color:#B9BECD;min-height:30px;padding:2px 8px">Đăng xuất</button></span>`);
+  document.querySelector(".me").insertAdjacentHTML("afterend", `<div class="me"><b style="color:var(--ink)">${esc(email)}</b><span>${esc(m.roleName)}${ME.bp ? ", " + esc(ME.bp) : ""}</span><div class="row"><button data-act="pw">Đổi mật khẩu</button><button data-act="logout">Đăng xuất</button></div></div>`);
   ACCESS.askFirst(SB, session, toast);
   return window.PMO_SUPABASE.make(SB);
 }
