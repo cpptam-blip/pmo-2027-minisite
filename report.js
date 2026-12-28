@@ -116,7 +116,7 @@ const KINDS = [["done", "Hoàn thành", "#0B8054"], ["run", "Đang làm", "#1C68
 
 function ring(rate) {
   const R = 50, C = 2 * Math.PI * R;
-  return `<svg class="ring" viewBox="0 0 124 124" role="img" aria-label="Đúng hạn ${pc(rate)}"><circle cx="62" cy="62" r="${R}" fill="none" stroke="#1C626B" stroke-width="13"/>${rate ? `<circle cx="62" cy="62" r="${R}" fill="none" stroke="#1ED6D3" stroke-width="13" stroke-linecap="${rate < 1 ? "round" : "butt"}" stroke-dasharray="${rate * C} ${C}" transform="rotate(-90 62 62)"/>` : ""}<text x="62" y="66" text-anchor="middle" font-size="28" font-weight="750" fill="#fff">${pc(rate)}</text><text x="62" y="84" text-anchor="middle" font-size="13" fill="#BFE0E3">đúng hạn</text></svg>`;
+  return `<svg class="ring" viewBox="0 0 124 124" role="img" aria-label="Đúng hạn ${pc(rate)}"><circle cx="62" cy="62" r="${R}" fill="none" stroke="#E1ECEE" stroke-width="9"/>${rate ? `<circle cx="62" cy="62" r="${R}" fill="none" stroke="#00747A" stroke-width="9" stroke-linecap="${rate < 1 ? "round" : "butt"}" stroke-dasharray="${rate * C} ${C}" transform="rotate(-90 62 62)"/>` : ""}<text x="62" y="66" text-anchor="middle" font-size="28" font-weight="700" fill="#0E2329">${pc(rate)}</text><text x="62" y="84" text-anchor="middle" font-size="13" fill="#4C636B">đúng hạn</text></svg>`;
 }
 const bar = g => `<span class="bar4">${KINDS.map(([k, l, col]) => g[k] ? `<i style="flex:${g[k]};background:${col}" title="${l}: ${g[k]}"></i>` : "").join("")}</span>`;
 const legend = ks => `<div class="lg">${ks.map(([l, col]) => `<span><i style="background:${col}"></i>${l}</span>`).join("")}</div>`;
@@ -134,13 +134,13 @@ function sheet(c, cfg, o = {}) {
   const block = (key, title, cls, rs, fn, empty) => { const full = open.has(key), n = full ? rs.length : max; return `<section class="${cls}"><h3>${title}<small>${rs.length} việc</small></h3>${rs.length ? `<ul>${rs.slice(0, n).map(fn).join("")}</ul>${rs.length > max ? `${full ? "" : `<p class="more img">và ${rs.length - max} việc khác</p>`}<button class="xm scr" data-rpx="${key}">${full ? "Thu gọn" : `Xem đủ ${rs.length} việc`}</button>` : ""}` : `<p class="more">${empty}</p>`}</section>`; };
   const delta = (now, was, good) => { const d = now - was; return !d ? `Bằng ${K.prev}` : `<b>${d > 0 ? "Tăng" : "Giảm"} ${Math.abs(d)}</b> so với ${K.prev}`; };
   const drill = (key, rs) => o.drill === key ? `<div class="dr scr">${rs.length ? `<ul>${rs.map(anyItem).join("")}</ul>` : `<p class="more">Không có việc nào.</p>`}</div>` : "";
-  const tile = (k, col, ink, v, l, s) => `<button class="tl4" data-drill="${k}" aria-expanded="${o.drill === k}" style="background:${col};color:${ink}"><b>${v}</b><span>${l}</span><small>${s}</small></button>`;
+  const tile = (k, col, v, l, s) => `<button class="tl4${k === "od" && v ? " hot" : ""}" data-drill="${k}" aria-expanded="${o.drill === k}"><span><i style="background:${col}"></i>${l}</span><b>${v}</b><small>${s}</small></button>`;
   const by = k => c.scope.filter(r => r.k === k), nextDue = c.next.filter(r => r.due).map(r => ({ ...r, k: "run" }));
   const tiles = [["done", by("done")], ["run", by("run")], ["od", by("od")], ["next", nextDue]];
   const cnt = g => `<span class="gn">${g.od ? `<b>${g.od} quá hạn</b>` : ""}<span>${g.done}/${g.tot} xong</span></span>`;
   const outs = c.outlets.filter(g => g.tot), bps = c.bps.filter(g => g.tot || g.coop).sort((a, b) => b.od - a.od || b.tot - a.tot);
   const bprow = (g, on, extra) => { const key = `g:${on}|${g.n}`; return `<button class="gr4${extra ? " x" : ""}" data-drill="${esc(key)}" aria-expanded="${o.drill === key}"><span class="gl">${esc(g.n)}</span>${g.tot ? bar(g) + cnt(g) : `<span class="cp">Phối hợp ${g.coop} việc</span>`}${extra || ""}</button>${drill(key, c.scope.filter(r => (!on || r.t.outlet === on) && (r.t.bp === g.n || !g.tot && (r.t.bpph || []).includes(g.n))))}`; };
-  const ocard = g => { const col = ocol(g.n); return `<div class="ot"><div class="oh" style="background:${esc(col)};color:${inkOn(col)}"><b>${esc(g.n)}</b><span>${g.rate == null ? g.today ? `${g.today} việc hạn chót hôm nay` : `Không có việc đến hạn trong ${ky}` : `<strong>${pc(g.rate)}</strong> đúng hạn`}</span></div><div class="os"><span><b>${g.done}/${g.tot}</b> việc xong</span><span${g.od ? ' class="bd"' : ""}><b>${g.od}</b> quá hạn</span><span><b>${g.tre ? n1(g.tre) : 0}</b> ngày trễ bình quân</span></div>${g.bps.map(b => bprow(b, g.n)).join("")}</div>`; };
+  const ocard = g => { const col = ocol(g.n); return `<div class="ot"><div class="oh"><b><i style="background:${esc(col)}"></i>${esc(g.n)}</b><span>${g.rate == null ? g.today ? `${g.today} việc hạn chót hôm nay` : `Không có việc đến hạn trong ${ky}` : `<strong>${pc(g.rate)}</strong> đúng hạn`}</span></div><div class="os"><span><b>${g.done}/${g.tot}</b> việc xong</span><span${g.od ? ' class="bd"' : ""}><b>${g.od}</b> quá hạn</span><span><b>${g.tre ? n1(g.tre) : 0}</b> ngày trễ bình quân</span></div>${g.bps.map(b => bprow(b, g.n)).join("")}</div>`; };
   const tMax = Math.max(1, ...c.trend.map(x => x.ok + x.late)), any = c.trend.some(x => x.ok + x.late);
   const note = (t, title, cls) => t && t.trim() ? `<section class="wd ${cls}"><h3>${title}</h3><p class="txt">${esc(t.trim())}</p></section>` : "";
   const pair = c.done.length && c.next.length ? "" : "wd"; // một bên trống thì xếp trọn hàng, tránh ô trắng
@@ -150,7 +150,7 @@ function sheet(c, cfg, o = {}) {
     : `<section class="me4 scr"><h3>Việc của ${esc(o.me)}</h3><p class="more">Trong ${ky} này không có việc nào do chức danh này phụ trách hoặc phê duyệt.</p></section>`;
   return `<article class="rp">
   <div class="mast"><div class="mm"><div><h1>Báo cáo ${p.name}</h1><p class="dt">${p.kind === "ngay" ? ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"][dowMon(p.a)] : `${dm(p.a)} đến ${dmy(p.b)}`}${o.scope ? `, ${esc(o.scope)}` : ""}${c.sample ? ` <span class="smp">Dữ liệu mẫu</span>` : ""}</p><p class="hl">${headline(c)}</p><p class="hs">${c.due.length || c.today.length ? `${c.due.length + c.today.length} việc đến hạn, ${c.met} việc xong đúng hạn${c.today.length ? `, ${c.today.length} việc hạn chót hôm nay` : ""}` : `Không có việc đến hạn trong ${ky}`}</p></div>${ring(c.rate)}</div>
-  <div class="tiles">${tile("done", "#0B8054", "#fff", c.done.length, "Hoàn thành", delta(c.done.length, c.prev.done))}${tile("run", "#1C68C6", "#fff", c.run.length, "Đang làm", c.soon.length ? `${c.soon.length} việc sắp bắt đầu` : "Còn trong hạn")}${tile("od", "#D13B27", "#fff", c.od.length, "Quá hạn", delta(c.od.length, c.prev.od))}${tile("next", "#FFC83D", "#332400", c.nextDue, `Đến hạn ${K.next}`, p.kind === "ngay" ? dm(c.nx.a) : `${dm(c.nx.a)} đến ${dm(c.nx.b)}`)}</div></div>
+  <div class="tiles">${tile("done", "#0B8054", c.done.length, "Hoàn thành", delta(c.done.length, c.prev.done))}${tile("run", "#1C68C6", c.run.length, "Đang làm", c.soon.length ? `${c.soon.length} việc sắp bắt đầu` : "Còn trong hạn")}${tile("od", "#D13B27", c.od.length, "Quá hạn", delta(c.od.length, c.prev.od))}${tile("next", "#E3A008", c.nextDue, `Đến hạn ${K.next}`, p.kind === "ngay" ? dm(c.nx.a) : `${dm(c.nx.a)} đến ${dm(c.nx.b)}`)}</div></div>
   ${tiles.map(([k, rs]) => drill(k, rs)).join("")}
   <div class="gd">
   ${note(o.y, "Nhận định", "")}
@@ -166,5 +166,5 @@ function sheet(c, cfg, o = {}) {
   </div>
   <footer><span>${o.me ? "Người báo cáo: " + esc(o.me) : ""}</span><span>Số liệu tính đến ${c.over ? "hết " : ""}ngày ${dmy(c.end)}</span></footer></article>`;
 }
-root.PMOReport = { KY, period, prevOf, nextOf, defaultDay, asOf, compute, headline, sheet, dm, dmy };
+root.PMOReport = { KY, period, prevOf, nextOf, defaultDay, asOf, relation, compute, headline, sheet, dm, dmy };
 })(typeof window !== "undefined" ? window : globalThis);
