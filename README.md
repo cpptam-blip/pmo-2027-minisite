@@ -5,7 +5,7 @@ Minisite quản lý dự án kiểu PMO, thay cho file Excel "PMO Dashboard 2027
 ## Màn hình
 - **Tổng quan**: KPI, phân bổ theo outlet / bộ phận, cơ cấu trạng thái, sắp triển khai 15 ngày, top 10 quá hạn, tra cứu mã CV.
 - **Tháng**: lịch nhiệt, việc bắt đầu / đến hạn / đang chạy trong ngày, ma trận outlet × bộ phận, khối trễ hạn.
-- **Báo cáo**: báo cáo tuần (thứ Hai đến Chủ nhật) hoặc tháng gửi Chủ tịch, tải ảnh PNG hoặc in PDF. Nhận định và phần xin ý kiến lưu ở `reports/<kỳ>` trong bảng `docs`.
+- **Báo cáo**: theo ngày, tuần (thứ Hai đến Chủ nhật), tháng, năm. Bấm được vào từng việc để mở, duyệt, đánh dấu xong; tải ảnh dọc, ảnh ngang hoặc in PDF. Nhận định và đề xuất lưu ở `reports/<kỳ>` trong bảng `docs`.
 - **Hiệu quả**: điểm theo bộ phận và outlet (35% đúng hạn, 25% hoàn thành, 20% tiến độ có trọng số, 10% P1, 10% ngân sách), xếp loại A–D, xu hướng 12 tháng và theo năm.
 - **Công việc**: bảng dạng cây (Dự án > Hạng mục > Đầu việc) hoặc Kanban, 12 góc nhìn tương ứng 12 sheet NL_, form nhập có kiểm tra dữ liệu, nhật ký thay đổi.
 - **Gantt**, **Phê duyệt** (việc mới, xin dời deadline), **Danh mục & Cài đặt** (tham số, danh mục, nhập/xuất Excel, kiểm thử logic).
@@ -15,7 +15,7 @@ Minisite quản lý dự án kiểu PMO, thay cho file Excel "PMO Dashboard 2027
 |---|---|
 | `index.html` | Giao diện, CSS |
 | `logic.js` | Toàn bộ công thức (trạng thái hệ thống, số ngày trễ, cờ cảnh báo, kiểm tra dữ liệu, điểm hiệu quả, mã CV) – hàm thuần |
-| `report.js` | Báo cáo tuần, tháng: tính số liệu theo kỳ và vẽ tờ báo cáo |
+| `report.js` | Báo cáo ngày, tuần, tháng, năm: tính số liệu theo kỳ và vẽ tờ báo cáo |
 | `app.js` | Các màn hình, form, nhập/xuất Excel, kết nối dữ liệu |
 | `db-supabase.js` | Lớp dữ liệu Supabase, cùng giao diện với `claude.use("db")` |
 | `config.js` | URL và anon key Supabase |
