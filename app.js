@@ -58,7 +58,7 @@ function fillBar() {
   $("fClr").hidden = !n; $("fTog").textContent = n ? `Bộ lọc (${n})` : "Bộ lọc";
   // chỉ hiện bộ lọc có tác dụng ở màn hình đang mở
   $("fbar").hidden = ["phe-duyet", "danh-muc"].includes(st.view);
-  for (const id of ["fNam", "fThang", "fBp"]) $(id).parentElement.hidden = st.view === "hieu-qua";
+  for (const id of ["fNam", "fThang", "fBp"]) $(id).parentElement.hidden = st.view === "hieu-qua" || st.view === "bao-cao" && id !== "fBp";
   const ov = !!P.dn(CFG.p.ghiDe);
   $("d0").className = "d0" + (ov ? " ov" : "");
   $("d0").innerHTML = (ov ? "Đang xem theo ngày mốc " : "Ngày mốc ") + "<b>" + fDn(D0) + "</b>";
@@ -67,9 +67,9 @@ for (const [id, k] of [["fNam", "nam"], ["fThang", "thang"], ["fOutlet", "outlet
 $("meSel").addEventListener("change", e => { st.me = e.target.value; lsSet("pmo.me", st.me); render(); });
 $("fTog").addEventListener("click", e => e.target.setAttribute("aria-expanded", $("fbar").classList.toggle("show")));
 document.addEventListener("click", e => { if (!e.target.closest("#acc")) $("acc").open = false; });
-function save() { const { day, pick, ...rest } = st; lsSet("pmo.st", JSON.stringify(rest)); window.claude?.hot?.snapshot?.(() => ({ st })); }
+function save() { const { day, pick, rpAt, ...rest } = st; lsSet("pmo.st", JSON.stringify(rest)); window.claude?.hot?.snapshot?.(() => ({ st })); }
 
-const VIEWS = ["tong-quan", "thang", "hieu-qua", "cong-viec", "gantt", "phe-duyet", "danh-muc"];
+const VIEWS = ["tong-quan", "thang", "bao-cao", "hieu-qua", "cong-viec", "gantt", "phe-duyet", "danh-muc"];
 function route() { const h = location.hash.slice(1); st.view = VIEWS.includes(h) ? h : "tong-quan"; render(); }
 addEventListener("hashchange", route);
 function go(v, patch) { Object.assign(st, patch || {}); if (location.hash.slice(1) !== v) location.hash = v; else render(); save(); }
@@ -79,6 +79,7 @@ function render() {
   document.body.classList.remove("gate");
   if (st.view === "danh-muc" && $("axs") && $("axs").dataset.tab === cfgTab) return fillBar(); // dữ liệu việc đổi thì không vẽ lại bảng đang sửa
   D0 = P.d0Of(CFG);
+  if (st.view === "bao-cao" && loaded && /^rp_[yd]$/.test(document.activeElement?.id)) { const n = rpNow(); $("rpIn").innerHTML = rpSheet(n, rpData(n)); return; } // đang gõ thì chỉ vẽ lại tờ báo cáo, không đụng ô nhập
   fillBar();
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === st.view));
   if (render.v !== st.view) { render.v = st.view; const a = document.querySelector("#nav a.on"); if (a) $("nav").scrollLeft = a.offsetLeft - 60; }
@@ -86,9 +87,10 @@ function render() {
   $("nApr").hidden = !pend; $("nApr").textContent = pend;
   $("ro").style.display = canWrite ? "none" : "block";
   const f = document.activeElement, fid = f && f.id && $("main").contains(f) ? f.id : null, sel = fid && f.selectionStart;
-  const v = { "tong-quan": vTong, "thang": vThang, "hieu-qua": vHQ, "cong-viec": vCV, "gantt": vGantt, "phe-duyet": vApr, "danh-muc": vCfg }[st.view];
+  const v = { "tong-quan": vTong, "thang": vThang, "bao-cao": vRp, "hieu-qua": vHQ, "cong-viec": vCV, "gantt": vGantt, "phe-duyet": vApr, "danh-muc": vCfg }[st.view];
   $("main").innerHTML = (!loaded ? `<p class="msg warn" id="ldmsg">Đang tải dữ liệu dùng chung…</p>` : "") + v();
   if ($("axs")) { $("axs").dataset.tab = cfgTab; ACCESS.settings($("axs"), cfgTab, { sb: SB, app: "pmo", table: "members", me: ME.email, role: ME.role, perms: PERMS, outlets: CFG.outlets.map(o => o.ten), toast, fields: [{ k: "chuc_danh", label: "Chức danh", options: () => [...new Set([...CFG.duyets, ...CFG.pics.map(o => o.ten)])] }, { k: "bo_phan", label: "Bộ phận", empty: "Tất cả", options: () => CFG.bps.map(b => b.ten) }] }); }
+  if ($("rpBox")) fitRp();
   if (fid && $(fid)) { $(fid).focus(); try { $(fid).setSelectionRange(sel, sel); } catch (e) {} }
 }
 
@@ -269,6 +271,68 @@ function vHQ() {
   <div class="card"><h2>Hiệu quả theo outlet</h2>${tbl(O, "Outlet")}</div>
   <div class="card"><h2>Xu hướng điểm 12 tháng năm ${nam}</h2><div class="scroll"><table class="mx"><thead><tr><th>Bộ phận</th>${[...Array(12)].map((_, i) => `<th>T${String(i + 1).padStart(2, "0")}</th>`).join("")}</tr></thead><tbody>${trend}</tbody></table></div></div>
   <div class="card"><h2>Tỷ lệ hoàn thành đúng hạn theo năm</h2><div class="scroll"><table class="mx"><thead><tr><th>Bộ phận</th>${ys.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${ytr}</tbody></table></div><p class="note">Năm chưa tới ngày mốc để trống. Năm đang diễn ra chỉ tính việc có deadline đến ngày mốc.</p></div>`;
+}
+
+/* ---------- BÁO CÁO TUẦN, THÁNG ---------- */
+const R = window.PMOReport, NOTES = new Map(), DRAFT = new Map();
+function rpNow() {
+  const kind = st.rpKind === "thang" ? "thang" : "tuan", cur = R.period(kind, D0);
+  let p = R.period(kind, st.rpAt ? P.dn(st.rpAt) ?? D0 : R.defaultDay(kind, D0)); if (p.a > D0) p = cur;
+  const oma = st.outlet && CFG.outlets.find(o => o.ten === st.outlet)?.ma, bma = st.bp && CFG.bps.find(b => b.ten === st.bp)?.ma;
+  const key = [kind, P.ds(p.a), oma, bma].filter(Boolean).join("-");
+  return { kind, p, cur, key, file: ["Bao_cao", p.file, oma, bma].filter(Boolean).join("_") + ".png" };
+}
+const rpNote = key => DRAFT.get(key) || NOTES.get(key) || {};
+function rpData(n) { return R.compute([...TASKS.values()].filter(t => (!st.outlet || t.outlet === st.outlet) && (!st.bp || t.bp === st.bp)), CFG, n.p, D0); }
+function rpSheet(n, c) { const x = rpNote(n.key); return R.sheet(c, CFG, { y: x.y, d: x.d, by: st.me, outlet: st.outlet, bp: st.bp, scope: [st.outlet, st.bp && "Bộ phận " + st.bp].filter(Boolean).join(", ") }); }
+function vRp() {
+  if (loaded && !TASKS.size) return `<h1>Báo cáo tuần, tháng</h1>` + emptyAll();
+  const n = rpNow(), c = rpData(n), x = rpNote(n.key), dis = can("create") ? "" : " disabled", list = [];
+  for (let p = n.cur, i = 0; i < (n.kind === "tuan" ? 26 : 18); i++, p = R.prevOf(p)) list.push(p);
+  if (!list.some(p => p.a === n.p.a)) list.push(n.p);
+  return `<div class="row"><h1 style="flex:1 1 300px">Báo cáo tuần, tháng</h1><button class="pri" data-act="rpPng">Tải ảnh</button>${canShareRp() ? `<button data-act="rpShare">Chia sẻ ảnh</button>` : ""}<button data-act="rpPrint">In / PDF</button></div>
+  <p class="sub">Ảnh tải về giống hệt tờ báo cáo bên dưới.</p>
+  <div class="rpw"><aside class="card">
+    <div class="tabs2" role="group" aria-label="Loại báo cáo"><button data-act="rpTuan" aria-pressed="${n.kind === "tuan"}">Tuần</button><button data-act="rpThang" aria-pressed="${n.kind === "thang"}">Tháng</button></div>
+    <label>Kỳ báo cáo<select id="rpAt">${opts(list.map(p => ({ v: P.ds(p.a), l: p.name[0].toUpperCase() + p.name.slice(1) + (n.kind === "tuan" ? `, ${R.dm(p.a)} đến ${R.dmy(p.b)}` : "") })), P.ds(n.p.a))}</select></label>
+    ${n.p.a === n.cur.a ? `<p class="msg">Kỳ này chưa kết thúc, số liệu tính đến hôm nay.</p>` : ""}
+    ${c.sample ? `<p class="msg warn">Báo cáo đang có việc mẫu nên ảnh sẽ có nhãn "Dữ liệu mẫu". Nhãn tự mất khi xoá việc mẫu ở mục Cài đặt.</p>` : ""}
+    <label>Nhận định<textarea id="rp_y" rows="4" maxlength="900" placeholder="Ví dụ: tuần này tập trung cho đêm Countdown"${dis}>${esc(x.y || "")}</textarea></label>
+    <label>Xin ý kiến Chủ tịch<textarea id="rp_d" rows="4" maxlength="900" placeholder="Việc cần Chủ tịch quyết định hoặc hỗ trợ"${dis}>${esc(x.d || "")}</textarea></label>
+    <p class="note">Ô nào để trống thì không hiện trên báo cáo. Nội dung được lưu riêng cho từng kỳ, người xem PMO đều đọc được.</p>
+  </aside><div class="rpb" id="rpBox"><div id="rpIn">${rpSheet(n, c)}</div></div></div>`;
+}
+// Tờ báo cáo luôn rộng 640px như trong ảnh; màn hình hẹp thì thu nhỏ cả tờ
+function fitRp() { const b = $("rpBox"); if (b) $("rpIn").style.zoom = Math.min(1, b.clientWidth / 640); }
+addEventListener("resize", fitRp);
+const canShareRp = () => { try { return matchMedia("(pointer:coarse)").matches && !!navigator.canShare?.({ files: [new File(["x"], "x.png", { type: "image/png" })] }); } catch (e) { return false; } };
+async function saveRp() {
+  if (!db) return;
+  for (const [key, x] of [...DRAFT]) {
+    try { await db.doc("reports/" + key).set({ y: x.y || "", d: x.d || "", by: st.me || "", updated: Date.now() }); NOTES.set(key, x); if (DRAFT.get(key) === x) DRAFT.delete(key); }
+    catch (e) { toast("Không lưu được nội dung nhận định. Ảnh vẫn dùng nội dung đang nhập."); return; }
+  }
+}
+function loadH2I() { return window.htmlToImage ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "vendor/html-to-image.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+async function rpBlob(n) {
+  await loadH2I();
+  const box = document.createElement("div"); box.className = "rpshot"; box.innerHTML = rpSheet(n, rpData(n)); document.body.append(box);
+  try {
+    await document.fonts.ready;
+    const el = box.firstElementChild, o = { pixelRatio: 2.25, width: 640, height: el.offsetHeight, backgroundColor: "#EAF2F4" };
+    if (/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) await window.htmlToImage.toBlob(el, o); // Safari nạp font ở lần vẽ đầu, lần sau mới đúng
+    const b = await window.htmlToImage.toBlob(el, o); if (!b) throw new Error("empty"); return b;
+  } finally { box.remove(); }
+}
+async function rpExport(btn, share) {
+  if (!loaded) return toast("Đang tải dữ liệu, thử lại sau vài giây.");
+  const n = rpNow(), t = btn.textContent; btn.disabled = true; btn.textContent = "Đang tạo ảnh…";
+  try {
+    const b = await rpBlob(n), f = share && new File([b], n.file, { type: "image/png" });
+    if (f) await navigator.share({ files: [f] });
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = n.file; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); toast("Đã tải " + n.file); }
+  } catch (e) { if (e?.name !== "AbortError") toast(e?.name === "NotAllowedError" ? "Bấm Chia sẻ ảnh thêm một lần nữa." : "Không tạo được ảnh. Thử lại hoặc dùng In / PDF."); }
+  btn.disabled = false; btn.textContent = t;
 }
 
 /* ---------- CÔNG VIỆC ---------- */
@@ -654,6 +718,9 @@ document.addEventListener("click", async e => {
   else if (a === "doneToday" && cur) { $("f_httt").value = P.ds(D0); if (!$("f_bdtt").value) $("f_bdtt").value = $("f_bdkh").value <= P.ds(D0) ? $("f_bdkh").value : P.ds(D0); $("f_tt").value = "Hoàn thành"; $("f_tien").value = "1"; liveCheck(); }
   else if (a === "setDone" && cur) { $("f_tt").value = "Hoàn thành"; $("f_tien").value = "1"; liveCheck(); }
   else if (a === "delTask" && cur) { const id = cur.id; ask(`<h2>Xoá ${esc(id)}?</h2><p>Việc sẽ bị xoá với mọi người. Mã này không được cấp lại.</p>`, "Xoá", async () => { try { await db.doc("tasks/" + id).delete(); closeDrawer(); toast("Đã xoá " + id); } catch (err) { toast("Không xoá được."); } }); }
+  else if (a === "rpTuan" || a === "rpThang") { st.rpKind = a === "rpTuan" ? "tuan" : "thang"; st.rpAt = null; save(); render(); }
+  else if (a === "rpPng" || a === "rpShare") rpExport(el, a === "rpShare");
+  else if (a === "rpPrint") { const t = document.title; document.title = rpNow().file.replace(".png", ""); print(); document.title = t; }
   else if (a === "more") { st.lim += 300; render(); }
   else if (a === "export") exportX(cvRows(), "PMO_cong_viec_" + P.todayStr() + ".xlsx");
   else if (a === "exportAll") exportX(all().sort(sortCode), "PMO_toan_bo_" + P.todayStr() + ".xlsx");
@@ -666,6 +733,7 @@ document.addEventListener("click", async e => {
 });
 document.addEventListener("input", e => {
   if (e.target.id === "q") { st.q = e.target.value; st.lim = 300; save(); clearTimeout(render.q); render.q = setTimeout(render, 200); }
+  if (e.target.id === "rp_y" || e.target.id === "rp_d") { const n = rpNow(); DRAFT.set(n.key, { y: $("rp_y").value, d: $("rp_d").value }); $("rpIn").innerHTML = rpSheet(n, rpData(n)); clearTimeout(saveRp.h); saveRp.h = setTimeout(saveRp, 1200); }
   if (e.target.id === "lk") { st.lk = e.target.value; $("lkr").innerHTML = lookup(st.lk); }
 });
 document.addEventListener("change", e => {
@@ -673,6 +741,7 @@ document.addEventListener("change", e => {
   if (id === "cvSys" || id === "cvUu") { st[id] = e.target.value; save(); render(); }
   if (id === "hqLoai") { st.hqLoai = e.target.value; st.hqSo = null; save(); render(); }
   if (id === "hqNam" || id === "hqSo") { st[id] = +e.target.value; save(); render(); }
+  if (id === "rpAt") { st.rpAt = e.target.value; save(); render(); }
   if (id === "aprMine") { st.aprMine = e.target.checked; save(); render(); }
   if (id === "xf" && e.target.files[0]) readExcel(e.target.files[0]);
 });
@@ -714,6 +783,7 @@ function start(saved) {
     usr = SELF ? null : await window.claude.use("user");
     if (usr) { try { const c = await usr.can("data.write"); if (c === false) canWrite = false; } catch (e) {} }
     db.doc("config/main").onSnapshot(s => { if (s.exists) { const c = s.data(); CFG = Object.assign(JSON.parse(JSON.stringify(P.DEF)), JSON.parse(JSON.stringify(c))); CFG.p = Object.assign({}, P.DEF.p, c.p || {}); } cfgLoaded = true; if (!cur) render(); }, () => {});
+    db.collection("reports").onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === "removed") NOTES.delete(ch.doc.id); else NOTES.set(ch.doc.id, ch.doc.data()); }); if (st.view === "bao-cao") render(); }, () => {});
     db.collection("tasks").onSnapshot(s => {
       s.docChanges().forEach(ch => { if (ch.type === "removed") TASKS.delete(ch.doc.id); else TASKS.set(ch.doc.id, Object.assign({}, ch.doc.data(), { id: ch.doc.id })); });
       if (!s.metadata.fromCache) { loaded = true; clearTimeout(timer); }
