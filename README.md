@@ -68,6 +68,7 @@ Trong app: **Danh mục & Cài đặt → Người dùng / Vai trò** (cần quy
 `access.js` (đăng nhập, người dùng, vai trò) dùng chung với repo `roster-fnb`: sửa ở một nơi thì chép sang nơi còn lại. Các file migration `rev_*` thuộc app `doanh-thu-outlet`, để ở đây vì chung một dự án Supabase. Kiểm thử phân quyền: `tests/db_quyen_test.sql`.
 
 ## Nhắc việc (điện thoại và Zalo)
+- Zalo đang tạm ẩn: đổi `ZALO` thành `true` trong `notify.js` để hiện lại.
 - `pg_cron` gọi Edge Function `pmo-notify` mỗi 5 phút. `plan.js` chọn tin cần gửi, `push.js` gửi Web Push, `zalo.js` gửi qua Zalo Bot chính thức.
 - Nhắn ngay (7h đến 23h): việc mới giao, việc chờ duyệt, kết quả duyệt, trao đổi. Tổng hợp mỗi sáng (giờ đặt trong Cài đặt), 16h nhắc lại việc hạn hôm nay. Người nhận xác định theo chức danh. Bỏ qua việc mẫu.
 - Mỗi người bật ở chuông, "Cài nhắc việc". Quản trị dán Bot Token một lần ở cùng chỗ; token nằm trong schema riêng, không đọc ra được từ app.
