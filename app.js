@@ -1056,7 +1056,8 @@ function canEditT(t) {
   if (canAprT(t)) return true;
   return (can("edit") || can("edit_own") && !!ME.cd && t.pic === ME.cd) && (!ME.bp || t.bp === ME.bp);
 }
-function canAprT(t) { return !SELF ? canWrite : can("approve") && outOk(t.outlet) && !!ME.cd && t.duyet === ME.cd || can("edit") && outOk(t.outlet) && (!ME.bp || t.bp === ME.bp); }
+// Vai trò nhân viên (nv_*) sửa được việc của BP nhưng không tự duyệt
+function canAprT(t) { return !SELF ? canWrite : can("approve") && outOk(t.outlet) && !!ME.cd && t.duyet === ME.cd || !/^nv_/.test(ME.role) && can("edit") && outOk(t.outlet) && (!ME.bp || t.bp === ME.bp); }
 function canDelT(t) { return !SELF ? canWrite : can("delete") && outOk(t.outlet) && (!ME.bp || t.bp === ME.bp); }
 function addLog(t, msg) { t.log = (t.log || []).concat([{ at: Date.now(), by: st.me || "Không rõ chức danh", msg: msg.slice(0, 600) }]).slice(-60); }
 async function put(t) {
