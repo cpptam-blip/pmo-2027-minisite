@@ -18,3 +18,8 @@ d=T({bdkh:'2026-12-10',dlkh:'2026-12-05'}); eq('11 logic deadline<bd',d.loi,'L�
 d=T({bdkh:'',dlkh:'2026-12-05'}); eq('12 thiếu',d.loi,'THIẾU DỮ LIỆU');
 eq('13 kỳ T12/2026 cắt D0',P.kyRange('thang',2026,12,cfg,D0).map(P.ds),['2026-12-01','2026-12-20']);
 console.log(ok,'pass',fail,'fail');
+const H=(o)=>{const t={...base,...o};return {t,d:P.derive(t,cfg,D0)}}, late={bdkh:'2026-12-01',dlkh:'2026-12-10'}, run={bdkh:'2026-12-10',dlkh:'2027-01-20'}, fin={...late,httt:'2026-12-09',tt:'Hoàn thành'}, k=r=>P.health(r)?.k;
+eq('14 sức khoẻ',[k([H({...late,uu:'P1'}),H(run)]),k([H({...late,uu:'P2'}),H(run)]),k([H({...run,appr:'Chờ duyệt'})]),k([H({...run,uu:'P1'})]),k([H({...late,uu:'P1',tt:'Hủy'})]),k([H(fin)])],['do','va','va','xa',undefined,'xong']);
+const pj=P.projects([H({...run,id:'A',cap:'Dự án',nskh:100}),H({...late,id:'B',cap:'Đầu việc',parent:'A',uu:'P1',nskh:40,cptt:30}),H({...fin,id:'C',cap:'Đầu việc',parent:'B',cptt:5}),H({...run,id:'D',cap:'Đầu việc'}),H({...run,id:'E',cap:'Hạng mục',uu:'P2'}),H({...run,id:'F',cap:'Đầu việc',parent:'G'}),H({...run,id:'G',cap:'Đầu việc',parent:'F'})]);
+eq('15 dự án: việc cháu, ngân sách không cộng trùng',pj.map(x=>[x.r.t.id,x.kids.length,x.done,x.h.k,x.plan,x.spent]),[['A',2,1,'do',100,35],['E',0,0,'xa',0,0]]);
+console.log(ok,'pass',fail,'fail');if(fail)process.exit(1);

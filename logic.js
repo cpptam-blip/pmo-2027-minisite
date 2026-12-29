@@ -105,6 +105,31 @@ function score(rows, cfg) {
   return { C, D, E, F, QH, treTB, tienW, P1, NS, L, M };
 }
 
+/* Sức khoẻ của một tập việc: đỏ khi có việc P1 trễ, vàng khi có việc khác trễ hoặc đang chờ duyệt, còn lại xanh */
+const waiting = r => (r.t.appr || "").startsWith("Chờ") && !r.d.sys.startsWith("Hoàn thành") && r.d.sys !== "Hủy";
+function health(rows) {
+  const r = rows.filter(x => x.d.sys !== "Hủy");
+  if (!r.length) return null;
+  const od = r.filter(x => x.d.sys === "Quá hạn"), p1 = od.filter(x => x.t.uu === "P1"), w = r.filter(waiting).length, mx = a => Math.max(...a.map(x => x.d.tre));
+  if (p1.length) return { k: "do", l: "Nguy cơ", why: `${p1.length} việc P1 đang trễ, lâu nhất ${mx(p1)} ngày` };
+  if (od.length) return { k: "va", l: "Cần chú ý", why: `${od.length} việc đang trễ, lâu nhất ${mx(od)} ngày` };
+  if (w) return { k: "va", l: "Cần chú ý", why: `${w} việc chờ duyệt` };
+  if (r.every(x => x.d.sys.startsWith("Hoàn thành"))) return { k: "xong", l: "Đã xong", why: `${r.length} việc đã xong` };
+  return { k: "xa", l: "Đúng tiến độ", why: "Không có việc trễ" };
+}
+/* Dự án: việc gốc cấp Dự án hoặc Hạng mục, hoặc việc gốc có việc con. Ngân sách lấy số của việc gốc, việc gốc không ghi thì cộng việc con, để không tính hai lần. */
+function projects(rows) {
+  const by = new Map(rows.map(r => [r.t.id, r])), ch = new Map();
+  for (const r of rows) if (r.t.parent && by.has(r.t.parent)) ch.set(r.t.parent, (ch.get(r.t.parent) || []).concat(r));
+  const num = (r, k) => +r.t[k] || 0, rank = { do: 0, va: 1, xa: 2, xong: 3 };
+  return rows.filter(r => !(r.t.parent && by.has(r.t.parent)) && r.d.sys !== "Hủy" && (r.t.cap === "Dự án" || r.t.cap === "Hạng mục" || ch.has(r.t.id))).map(r => {
+    const kids = [], seen = new Set([r.t.id]);
+    (function go(id) { for (const x of ch.get(id) || []) if (!seen.has(x.t.id)) { seen.add(x.t.id); if (x.d.sys !== "Hủy") kids.push(x); go(x.t.id); } })(r.t.id);
+    const sum = k => num(r, k) || kids.reduce((s, x) => s + num(x, k), 0);
+    return { r, kids, h: health([r, ...kids]), done: kids.filter(x => x.d.sys.startsWith("Hoàn thành")).length, plan: sum("nskh"), spent: sum("cptt") };
+  }).sort((a, b) => rank[a.h.k] - rank[b.h.k] || (b.r.t.cap === "Dự án") - (a.r.t.cap === "Dự án") || (a.r.d.O ?? 1e9) - (b.r.d.O ?? 1e9));
+}
+
 /* Khoảng ngày của kỳ: loai = thang|quy|nam|toan; cắt tại D0 */
 function kyRange(loai, nam, so, cfg, D0) {
   let a, b;
@@ -123,5 +148,5 @@ function nextCode(bpMa, outMa, existingIds, stored) {
   return { code: pre + String(mx + 1).padStart(4, "0"), n: mx + 1 };
 }
 
-root.PMO = { DEF, dn, ds, todayStr, d0Of, derive, grp, score, kyRange, nextCode, MS };
+root.PMO = { DEF, dn, ds, todayStr, d0Of, derive, grp, score, waiting, health, projects, kyRange, nextCode, MS };
 })(typeof window !== "undefined" ? window : globalThis);
