@@ -262,3 +262,5 @@ main{padding:14px 12px 96px}.card{padding:14px}.toast{bottom:74px}.bulk{bottom:6
 @media(max-width:760px){.nhi{margin:12px 12px 0}}@media print{.nhi{display:none}}
 /* Bảng vai trò có nhiều cột: giữ cột tên quyền và hàng tên vai trò khi cuộn */
 .ax-s{max-height:75vh;overflow:auto}.ax-s :is(td,th):first-child{position:sticky;left:0;background:var(--card);z-index:1}.ax-s thead th{position:sticky;top:0;background:var(--card);z-index:2}.ax-s thead th:first-child{z-index:3}.ax-s .g td{position:static}
+/* Nút tải lại */
+#bRe.busy .ic{animation:qv .8s linear infinite}@keyframes qv{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#bRe.busy .ic{animation:none;opacity:.4}}@media(max-width:760px){#bRe{width:36px;min-height:40px;padding:0}.top{gap:6px}}

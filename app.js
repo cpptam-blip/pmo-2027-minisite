@@ -225,6 +225,14 @@ const VIEWS = ["tong-quan", "du-an", "cong-viec", "thang", "gantt", "khoi-luong"
 /* Mục chính có trang con; địa chỉ cũ (#thang, #gantt, #phe-duyet, #hieu-qua) vẫn mở đúng trang */
 const SUBS = { "cong-viec": [["cong-viec", "Bảng", "bang"], ["cong-viec", "Kanban", "kanban"], ["thang", "Lịch"], ["gantt", "Gantt"], ["khoi-luong", "Khối lượng"]], "cua-toi": [["cua-toi", "Việc của tôi"], ["phe-duyet", "Mọi việc chờ duyệt"]], "bao-cao": [["bao-cao", "Báo cáo kỳ"], ["hieu-qua", "Hiệu quả"]] };
 const secOf = v => Object.keys(SUBS).find(k => SUBS[k].some(x => x[0] === v)) || v;
+/* Tải lại cả trang: vừa lấy dữ liệu mới vừa lấy bản app mới. Vẫn ở đúng trang đang xem */
+let cfgEd = false;
+async function reloadAll() {
+  if (navigator.onLine === false) return toast("Đang mất mạng, chưa tải lại được.");
+  $("bRe").classList.add("busy"); clearTimeout(saveRp.h); if (DRAFT.size) { await saveRp(); if (DRAFT.size) return $("bRe").classList.remove("busy"); }
+  try { sessionStorage.setItem("pmo.re", st.pj || "-"); } catch (e) {} location.reload();
+}
+const reDone = () => { try { if (sessionStorage.getItem("pmo.re") && loaded) { sessionStorage.removeItem("pmo.re"); toast("Đã tải lại dữ liệu"); } } catch (e) {} };
 let want = ""; // việc cần mở khi vào từ thông báo (#viec-<mã>)
 const openWant = () => { if (!want || !loaded || !cfgLoaded) return; const id = want; want = ""; TASKS.has(id) ? openTask(id) : toast("Không tìm thấy việc này, có thể đã bị xoá."); };
 function route() { let h = location.hash.slice(1); const m = /^viec-([\w-]+)$/.exec(h); if (m) { want = m[1]; h = "cua-toi"; history.replaceState(null, "", "#cua-toi"); setTimeout(openWant); } st.view = VIEWS.includes(h) ? h : "tong-quan"; render(); }
@@ -1199,6 +1207,7 @@ document.addEventListener("click", async e => {
   if (a === "cols") return pick(el, Object.entries(COLS).map(([v, c]) => ({ v, h: c.l })), colsOn(), v => { const c = colsOn(); st.cols = c.includes(v) ? c.filter(x => x !== v) : Object.keys(COLS).filter(k => c.includes(k) || k === v); save(); render(); }, { multi: 1 });
   if (a === "views") return viewsPop(el);
   if (a === "bell") return bellOpen(el);
+  if (a === "reload") return leave(() => cfgEd && st.view === "danh-muc" ? ask("<h2>Bỏ thay đổi chưa lưu?</h2><p>Bạn đã sửa Cài đặt nhưng chưa bấm lưu.</p>", "Tải lại", reloadAll) : reloadAll());
   if (a === "side") { st.sideOff = !st.sideOff; document.body.classList.toggle("noside", st.sideOff); return save(); }
   if (a === "mau") return tplOpen();
   if (a === "pjCopy") { const x = pjFind(st.pj); return x && (x.kids.length ? tplOpen(pjAsTpl(x)) : toast("Dự án chưa có việc con để nhân bản.")); }
@@ -1223,7 +1232,7 @@ document.addEventListener("click", async e => {
   else if (a === "more") { st.lim += 300; render(); }
   else if (a === "export") exportX(cvRows(), "PMO_cong_viec_" + P.todayStr() + ".xlsx");
   else if (a === "exportAll") exportX(all().sort(sortCode), "PMO_toan_bo_" + P.todayStr() + ".xlsx");
-  else if (a === "saveCfg") { const { c, errs } = parseCfg(); if (errs.length) { $("cfgMsg").innerHTML = `<p class="msg err">${errs.map(esc).join("<br>")}</p>`; return; } try { await db.doc("config/main").set(c); CFG = c; $("cfgMsg").innerHTML = `<p class="msg ok">Đã lưu cài đặt.</p>`; render(); toast("Đã lưu cài đặt"); } catch (err) { $("cfgMsg").innerHTML = `<p class="msg err">Không lưu được (${esc(err?.code || "lỗi")}).</p>`; } }
+  else if (a === "saveCfg") { const { c, errs } = parseCfg(); if (errs.length) { $("cfgMsg").innerHTML = `<p class="msg err">${errs.map(esc).join("<br>")}</p>`; return; } try { await db.doc("config/main").set(c); CFG = c; cfgEd = false; $("cfgMsg").innerHTML = `<p class="msg ok">Đã lưu cài đặt.</p>`; render(); toast("Đã lưu cài đặt"); } catch (err) { $("cfgMsg").innerHTML = `<p class="msg err">Không lưu được (${esc(err?.code || "lỗi")}).</p>`; } }
   else if (a === "delSample") { const ids = [...TASKS.values()].filter(t => t.sample).map(t => t.id); ask(`<h2>Xoá ${ids.length} việc mẫu?</h2><p>Chỉ xoá các việc được đánh dấu là dữ liệu mẫu.</p>`, "Xoá việc mẫu", async () => { for (const id of ids) { try { await db.doc("tasks/" + id).delete(); } catch (err) {} } toast("Đã xoá dữ liệu mẫu"); }); }
   else if (a === "doImport") doImport();
   else if (a === "nhac") PMO_NHAC.open();
@@ -1245,6 +1254,7 @@ document.addEventListener("input", e => {
   if (e.target.id === "q") { st.q = e.target.value; st.lim = 300; save(); clearTimeout(render.q); render.q = setTimeout(render, 200); }
   if (e.target.id === "rp_y" || e.target.id === "rp_d") { const n = rpNow(); DRAFT.set(n.key, { y: $("rp_y").value, d: $("rp_d").value }); rpDraw(); clearTimeout(saveRp.h); saveRp.h = setTimeout(saveRp, 1200); }
   if (e.target.id === "gs") gsDraw();
+  if (/^[cp]_/.test(e.target.id)) cfgEd = true;
 });
 document.addEventListener("change", e => {
   const id = e.target.id;
@@ -1291,6 +1301,7 @@ function loginScreen() { $("main").innerHTML = `<div style="padding:40px 0" id="
 /* ---------- khởi động ---------- */
 function start(saved) {
   if (saved && saved.st) Object.assign(st, saved.st);
+  try { const x = sessionStorage.getItem("pmo.re"); if (x && x !== "-") st.pj = x; } catch (e) {}
   document.body.classList.toggle("noside", !!st.sideOff); route();
   const timer = setTimeout(() => { if (!loaded) { const m = $("ldmsg"); if (m) m.textContent = "Chưa kết nối được dữ liệu dùng chung. Dữ liệu sẽ hiện khi kết nối lại."; } }, 10000);
   (async () => {
@@ -1304,7 +1315,7 @@ function start(saved) {
     db.collection("tasks").onSnapshot(s => {
       s.docChanges().forEach(ch => { if (ch.type === "removed") TASKS.delete(ch.doc.id); else TASKS.set(ch.doc.id, Object.assign({}, ch.doc.data(), { id: ch.doc.id })); });
       if (!s.metadata.fromCache) { loaded = true; clearTimeout(timer); }
-      renderSoon(); openWant();
+      renderSoon(); openWant(); reDone();
     }, err => { clearTimeout(timer); loaded = true; toast("Mất kết nối dữ liệu (" + (err?.code || "lỗi") + ")."); render(); });
   })();
 }

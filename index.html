@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="PMO 2027">
 <meta name="theme-color" content="#0B2F36">
 <meta name="claude:search" content="Ứng dụng quản lý dự án kiểu PMO cho ba outlet KALÀ KALÀ, The 1920's Lounge và On The Radio. Người dùng nhập và cập nhật công việc, theo dõi tiến độ, quá hạn, phê duyệt, xem sức khoẻ từng dự án và outlet, báo cáo theo kỳ và điểm hiệu quả theo bộ phận. Thanh bên xanh cổ vịt, màu theo outlet, có bảng sửa trực tiếp, lịch, Gantt, Kanban và khối lượng theo người; giống một project tracker hoặc PMO dashboard.">
-<link rel="stylesheet" href="app.css?v=3012c">
+<link rel="stylesheet" href="app.css?v=3012e">
 </head>
 <body>
 <aside class="side" id="side">
@@ -32,6 +32,7 @@
     <div class="gs" id="gsBox"><input id="gs" type="search" autocomplete="off" placeholder="Tìm việc, dự án, người" aria-label="Tìm việc, dự án, người"><kbd>Ctrl K</kbd><div id="gsr" hidden></div></div>
     <span class="sp"></span>
     <button class="pri" id="bNew" data-act="new" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Thêm việc</span></button>
+    <button class="ghost icb" id="bRe" data-act="reload" aria-label="Tải lại dữ liệu" title="Tải lại dữ liệu"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.7M20 5v6h-6"/></svg></button>
     <button class="ghost icb bell" id="bBell" data-act="bell" aria-label="Thông báo" aria-haspopup="true"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20a2 2 0 0 0 4 0"/></svg><span class="n" id="nBell" hidden></span></button>
     <details class="acc" id="acc"><summary aria-label="Tài khoản"><span id="accA"></span><span id="accN">Tài khoản</span></summary><div class="pop"><label class="me">Chức danh của bạn<select id="meSel"></select></label><a class="stg" href="#danh-muc">Cài đặt</a></div></details>
   </div>
@@ -65,6 +66,6 @@
 <script src="templates.js?v=3012c"></script>
 <script src="report.js?v=3012a"></script>
 <script src="notify.js?v=3012b"></script>
-<script src="app.js?v=3012d"></script>
+<script src="app.js?v=3012e"></script>
 </body>
 </html>
