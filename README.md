@@ -71,6 +71,7 @@ Mỗi bộ phận khối văn phòng có sẵn hai vai trò "Trưởng BP" và "
 
 ## Nhắc việc (điện thoại và Zalo)
 - Zalo đang tạm ẩn: đổi `ZALO` thành `true` trong `notify.js` để hiện lại.
+- Khi app đang mở, tin mới liên quan hiện popup ở góc và có tiếng (`popNews` trong `app.js`), không cần quyền thông báo. Khi không mở app thì cần bật Web Push trên máy đó.
 - `pg_cron` gọi Edge Function `pmo-notify` mỗi 5 phút; có trao đổi mới thì trigger `pmo_cm_now` gọi ngay. `plan.js` chọn tin cần gửi, `push.js` gửi Web Push, `zalo.js` gửi qua Zalo Bot chính thức.
 - Nhắn ngay (7h đến 23h): việc mới giao, việc chờ duyệt, kết quả duyệt. Trao đổi báo ngay cả ban đêm cho người phụ trách, người được nhắc tên và người đã trao đổi trước đó. Tổng hợp mỗi sáng (giờ đặt trong Cài đặt), 16h nhắc lại việc hạn hôm nay. Người nhận xác định theo chức danh. Bỏ qua việc mẫu.
 - Mỗi người bật ở chuông, "Cài nhắc việc". Quản trị dán Bot Token một lần ở cùng chỗ; token nằm trong schema riêng, không đọc ra được từ app.

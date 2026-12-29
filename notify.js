@@ -65,5 +65,5 @@
     };
     B.onclick = async e => { const b = e.target.closest("[data-n]"); if (!b || b.disabled) return; if (b.dataset.n === "x") return close(); b.disabled = true; try { await act[b.dataset.n](); if (b.dataset.n !== "copy") draw(); } catch (x) { console.warn(x); o.toast(vi(x)); } finally { b.disabled = false; } };
   }
-  window.PMO_NHAC = { init, open, off, ready: () => !!S };
+  window.PMO_NHAC = { init, open, off, state: () => S ? state() : "", ready: () => !!S };
 })();

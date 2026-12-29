@@ -193,6 +193,28 @@ function bellOpen(at) {
   lsSet("pmo.seen", Date.now()); $("nBell").hidden = true;
 }
 
+/* Popup khi app đang mở: tin mới liên quan đến mình hiện ở góc, có tiếng. Không cần quyền thông báo của trình duyệt */
+let popKeys = null, actx = null; const popKey = n => n.t.id + "|" + n.at + "|" + n.by;
+addEventListener("pointerdown", () => { try { actx ||= new AudioContext(); if (actx.state === "suspended") actx.resume(); } catch (e) {} }); // trình duyệt chỉ cho phát tiếng sau khi người dùng đã bấm vào trang
+function ding() {
+  if (actx?.state !== "running") return;
+  [[880, 0], [1175, .14]].forEach(([f, d]) => { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + d; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .45); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + .5); });
+}
+function popNews() {
+  if (!loaded || !st.me) return; const L = inbox().news;
+  if (popKeys?.me !== st.me) { popKeys = new Set(L.map(popKey)); popKeys.me = st.me; return; } // lần đầu mở app: tin cũ chỉ nằm ở chuông
+  const N = L.filter(n => !popKeys.has(popKey(n)) && n.at > Date.now() - 6e5); N.forEach(n => popKeys.add(popKey(n)));
+  const on = window.PMO_NHAC?.state() === "on", S = N.filter(n => document.hidden || cur?.id !== n.t.id).reverse(); if (N.length && !on) ding();
+  for (const n of S.slice(-3)) {
+    const e = document.createElement("div"); e.className = "npop"; let h = 0;
+    e.innerHTML = `<button class="npb">${ava(n.by)}<span><b>${esc(n.by)}${n.tag ? " nhắc đến bạn" : ""}</b><small>${esc(n.t.ten)}</small><span class="npm">${esc(n.s)}</span></span></button><button class="npx" aria-label="Đóng">${ic("x")}</button>${["off", "deny", "ios"].includes(window.PMO_NHAC?.state()) ? `<button class="lnk npn">Bật thông báo để nhận cả khi không mở app</button>` : ""}`;
+    const bye = () => { clearTimeout(h); document.removeEventListener("visibilitychange", go); e.remove(); }, go = () => { clearTimeout(h); if (!document.hidden) h = setTimeout(bye, 12000); };
+    e.onclick = x => { const b = x.target.closest("button"); if (!b) return; bye(); if (b.classList.contains("npn")) PMO_NHAC.open(); else if (b.classList.contains("npb")) leave(() => openTask(n.t.id)); };
+    document.addEventListener("visibilitychange", go); go(); // đang ở cửa sổ khác thì popup chờ tới khi quay lại
+    $("npops").append(e); while ($("npops").children.length > 3) $("npops").firstChild.remove();
+  }
+}
+
 /* ---------- khung chung ---------- */
 function years() { const a = +CFG.p.batDau.slice(0, 4), b = +CFG.p.ketThuc.slice(0, 4), r = []; for (let y = a; y <= b && r.length < 10; y++) r.push(y); return r; }
 function opts(list, val, first) { return (first != null ? `<option value="">${esc(first)}</option>` : "") + list.map(x => { const v = typeof x === "object" ? x.v : x, l = typeof x === "object" ? x.l : x; return `<option value="${esc(v)}"${String(v) === String(val) ? " selected" : ""}>${esc(l)}</option>`; }).join(""); }
@@ -1319,7 +1341,7 @@ function start(saved) {
     db.collection("tasks").onSnapshot(s => {
       s.docChanges().forEach(ch => { if (ch.type === "removed") TASKS.delete(ch.doc.id); else TASKS.set(ch.doc.id, Object.assign({}, ch.doc.data(), { id: ch.doc.id })); });
       if (!s.metadata.fromCache) { loaded = true; clearTimeout(timer); }
-      renderSoon(); openWant(); reDone();
+      renderSoon(); openWant(); reDone(); popNews();
     }, err => { clearTimeout(timer); loaded = true; toast("Mất kết nối dữ liệu (" + (err?.code || "lỗi") + ")."); render(); });
   })();
 }
