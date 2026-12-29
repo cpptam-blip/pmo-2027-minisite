@@ -3,17 +3,26 @@
 Minisite quản lý dự án kiểu PMO, thay cho file Excel "PMO Dashboard 2027 ver11". Giữ nguyên logic tính toán của file Excel.
 
 ## Màn hình
-- **Tổng quan**: KPI, phân bổ theo outlet / bộ phận, cơ cấu trạng thái, sắp triển khai 15 ngày, top 10 quá hạn, tra cứu mã CV.
-- **Tháng**: lịch nhiệt, việc bắt đầu / đến hạn / đang chạy trong ngày, ma trận outlet × bộ phận, khối trễ hạn.
-- **Báo cáo**: theo ngày, tuần (thứ Hai đến Chủ nhật), tháng, năm. Bấm được vào từng việc để mở, duyệt, đánh dấu xong; tải ảnh dọc, ảnh ngang hoặc in PDF. Nhận định và đề xuất lưu ở `reports/<kỳ>` trong bảng `docs`.
-- **Hiệu quả**: điểm theo bộ phận và outlet (35% đúng hạn, 25% hoàn thành, 20% tiến độ có trọng số, 10% P1, 10% ngân sách), xếp loại A–D, xu hướng 12 tháng và theo năm.
-- **Công việc**: bảng dạng cây (Dự án > Hạng mục > Đầu việc) hoặc Kanban, 12 góc nhìn tương ứng 12 sheet NL_, form nhập có kiểm tra dữ liệu, nhật ký thay đổi.
-- **Gantt**, **Phê duyệt** (việc mới, xin dời deadline), **Danh mục & Cài đặt** (tham số, danh mục, nhập/xuất Excel, kiểm thử logic).
+- **Tổng quan**: số liệu chính, đường tiến độ kế hoạch so với thực tế, việc cần chú ý, phân bổ theo outlet và bộ phận.
+- **Dự án**: danh sách dự án kèm sức khoẻ; mỗi dự án có trang riêng (việc con, Gantt, ngân sách, trao đổi), "Chốt kế hoạch gốc", nhân bản, tạo từ mẫu (`templates.js`).
+- **Công việc**, năm cách xem:
+  - *Bảng*: sửa ngay trên ô, có hoàn tác; nhóm, sắp xếp, chọn cột, góc nhìn lưu sẵn, thêm nhanh, sửa nhiều việc cùng lúc.
+  - *Kanban*: kéo thả để đổi trạng thái. *Lịch*: theo tháng.
+  - *Gantt*: ngày, tuần, tháng; kéo để đổi ngày, việc trước và việc sau, đường găng, kế hoạch gốc.
+  - *Khối lượng*: số việc của từng người trong 8 tuần, ngưỡng quá tải đặt ở Cài đặt.
+- **Hồ sơ việc**: danh sách kiểm, việc phải xong trước, lặp lại (xong thì tự tạo kỳ sau), trao đổi có nhắc tên, nhật ký.
+- **Việc của tôi**: việc phụ trách và việc chờ duyệt. Chuông ở đầu trang gom việc cần chú ý.
+- **Báo cáo**: theo ngày, tuần (thứ Hai đến Chủ nhật), tháng, năm; tải ảnh dọc, ảnh ngang hoặc in PDF. Nhận định và đề xuất lưu ở `reports/<kỳ>` trong bảng `docs`. Tab **Hiệu quả**: điểm theo bộ phận và outlet, xếp loại A–D.
+- **Cài đặt**: tham số, danh mục, người dùng, vai trò, nhập và xuất Excel.
+
+Các trường mới nằm trong JSON của việc (`dep`, `lap`, `lapNext`, `ck`, `cm`, `bl`), không cần migration. Góc nhìn tự lưu nằm trong trình duyệt của từng máy.
 
 ## Cấu trúc
 | File | Nội dung |
 |---|---|
-| `index.html` | Giao diện, CSS |
+| `index.html` | Khung trang |
+| `app.css` | Toàn bộ CSS |
+| `templates.js` | 5 mẫu dự án |
 | `logic.js` | Toàn bộ công thức (trạng thái hệ thống, số ngày trễ, cờ cảnh báo, kiểm tra dữ liệu, điểm hiệu quả, mã CV) – hàm thuần |
 | `report.js` | Báo cáo ngày, tuần, tháng, năm: tính số liệu theo kỳ và vẽ tờ báo cáo |
 | `app.js` | Các màn hình, form, nhập/xuất Excel, kết nối dữ liệu |
@@ -22,7 +31,7 @@ Minisite quản lý dự án kiểu PMO, thay cho file Excel "PMO Dashboard 2027
 | `supabase/migrations/` | Bảng, phân quyền (RLS), hàm cấp mã CV, dữ liệu mẫu |
 | `supabase/config.toml`, `supabase/seed.sql` | Cấu hình cho Supabase GitHub integration |
 | `vendor/` | supabase-js 2.45.4 và SheetJS 0.18.5, html-to-image (tải khi xuất ảnh báo cáo), để trang không phụ thuộc CDN |
-| `tests/logic.test.js` | 13 ca nghiệm thu: `node tests/logic.test.js` |
+| `tests/logic.test.js` | 24 ca nghiệm thu: `node tests/logic.test.js` |
 | `tests/report.test.js` | Số liệu báo cáo: `node tests/report.test.js` |
 | `scripts/seed_du_lieu_mau.js` | 30 việc mẫu (đánh dấu `sample: true`) |
 | `docs/PROMPT.md` | Prompt đặc tả gốc |
@@ -57,5 +66,6 @@ Trong app: **Danh mục & Cài đặt → Người dùng / Vai trò** (cần quy
 `access.js` (đăng nhập, người dùng, vai trò) dùng chung với repo `roster-fnb`: sửa ở một nơi thì chép sang nơi còn lại. Các file migration `rev_*` thuộc app `doanh-thu-outlet`, để ở đây vì chung một dự án Supabase. Kiểm thử phân quyền: `tests/db_quyen_test.sql`.
 
 ## Giới hạn hiện tại
-- Chưa có nhắc việc qua email / Zalo.
+- Chưa có nhắc việc qua email / Zalo; chuông chỉ hiện khi mở app.
+- Muốn viết trao đổi phải có quyền sửa việc đó.
 - Bản trong Claude không có đăng nhập theo vai trò (ô "Bạn là" chỉ để lọc).

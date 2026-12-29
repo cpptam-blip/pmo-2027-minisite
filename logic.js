@@ -35,7 +35,7 @@ const DEF = {
   ].map(([ten, bp, outlet]) => ({ ten, bp, outlet })),
   duyets: ["CEO","COO","Ban Giám đốc","Giám đốc Khối Dịch vụ","Trưởng phòng Mua hàng","Kế toán trưởng","Trưởng phòng Nhân sự","Marketing Manager","Event Manager","Entertainment Director","Trưởng Bảo trì","Outlet Manager","Trưởng phòng Sales B2B","GM KALÀ KALÀ","OM The 1920's Lounge","OM On The Radio","HR Manager","Training Manager","Purchasing Lead","Marketing Lead","Merchandise Lead","Ent. Director","Music Director OTR","Head Chef & Bar Manager OTR","Bếp trưởng bếp trung tâm","Bếp trưởng KALÀ","Bar trưởng KALÀ","Bar trưởng 1920","Event Executive","Artist Booking Executive","Content & Social Executive","CRM Executive","Chuyên viên khách quốc tế"],
   p: { batDau: "2026-12-14", ketThuc: "2030-12-31", ghiDe: "", csNam: 15, csThang: 7, nguong: 3,
-       w: [0.35, 0.25, 0.2, 0.1, 0.1], a: 90, b: 75, c: 60, muctieu: 85 }
+       w: [0.35, 0.25, 0.2, 0.1, 0.1], a: 90, b: 75, c: 60, muctieu: 85, tai: 4 }
 };
 
 const MS = 864e5;
@@ -148,5 +148,73 @@ function nextCode(bpMa, outMa, existingIds, stored) {
   return { code: pre + String(mx + 1).padStart(4, "0"), n: mx + 1 };
 }
 
-root.PMO = { DEF, dn, ds, todayStr, d0Of, derive, grp, score, waiting, health, projects, kyRange, nextCode, MS };
+/* ===== Phụ thuộc, khối lượng, lặp lại (29/12/2026) ===== */
+const isDone = t => t.tt === "Hoàn thành" || !!t.httt;
+/* Việc phải xong trước mà chưa xong */
+const blockers = (t, byId) => (t.dep || []).map(id => byId.get(id)).filter(x => x && x.tt !== "Hủy" && !isDone(x));
+/* Có nối a phải chờ b được không: không được khi b đã chờ a, dù qua việc trung gian */
+function depLoops(a, b, byId) {
+  const seen = new Set(), go = id => { if (id === a) return true; if (seen.has(id)) return false; seen.add(id); return (byId.get(id)?.dep || []).some(go); };
+  return go(b);
+}
+/* Việc id bị dời hạn: các việc chờ nó mà bắt đầu trước khi nó xong sẽ được đẩy lùi vừa đủ, giữ nguyên số ngày làm */
+function pushPlan(id, byId) {
+  const at = new Map(), out = new Map(), get = t => at.get(t.id) || { N: dn(t.bdkh), O: dn(t.dlkh) };
+  const q = [id]; let guard = 0;
+  while (q.length && guard++ < 5000) {
+    const p = byId.get(q.shift()); if (!p) continue; const end = get(p).O; if (end == null) continue;
+    for (const t of byId.values()) {
+      if (!(t.dep || []).includes(p.id) || t.id === id || isDone(t) || t.tt === "Hủy") continue;
+      const c = get(t); if (c.N == null || c.O == null || c.N > end) continue;
+      const k = end + 1 - c.N, n = { N: c.N + k, O: c.O + k }; at.set(t.id, n); out.set(t.id, { id: t.id, bdkh: ds(n.N), dlkh: ds(n.O) }); q.push(t.id);
+    }
+  }
+  return [...out.values()];
+}
+/* Đường găng của một nhóm việc: việc mà trễ một ngày là cả nhóm trễ một ngày. Chỉ tính khi nhóm có khai việc phụ thuộc */
+function critical(rows) {
+  const R = rows.filter(r => r.d.N != null && r.d.O != null && r.d.sys !== "Hủy"), by = new Map(R.map(r => [r.t.id, r]));
+  if (!R.some(r => (r.t.dep || []).some(id => by.has(id)))) return new Set();
+  const next = new Map(); for (const r of R) for (const id of r.t.dep || []) if (by.has(id)) next.set(id, (next.get(id) || []).concat(r));
+  const end = Math.max(...R.map(r => r.d.O)), LF = new Map();
+  const lf = (r, path) => { if (LF.has(r.t.id)) return LF.get(r.t.id); let v = end; for (const x of next.get(r.t.id) || []) if (!path.has(x.t.id)) v = Math.min(v, lf(x, new Set(path).add(x.t.id)) - (x.d.O - x.d.N) - 1); LF.set(r.t.id, v); return v; };
+  const linked = r => next.has(r.t.id) || (r.t.dep || []).some(id => by.has(id));
+  return new Set(R.filter(r => linked(r) && !isDone(r.t) && lf(r, new Set([r.t.id])) - r.d.O <= 0).map(r => r.t.id));
+}
+/* Số việc mỗi người phải làm trong từng tuần (thứ Hai đến Chủ nhật). Việc quá hạn chưa xong tính vào tuần này. Dự án không tính vì là mục cha. */
+function load(rows, D0, weeks, nameOf) {
+  const w0 = D0 - (new Date(D0 * MS).getUTCDay() + 6) % 7, W = [...Array(weeks)].map((_, i) => ({ a: w0 + i * 7, b: w0 + i * 7 + 6 })), M = new Map();
+  for (const r of rows) {
+    if (r.d.sys === "Hủy" || r.d.Q != null || r.t.cap === "Dự án" || r.d.N == null || r.d.O == null) continue;
+    const n = nameOf ? nameOf(r) : r.t.pic || ""; if (!M.has(n)) M.set(n, { n, cells: W.map(() => []), od: 0, all: 0 });
+    const m = M.get(n); m.all++; if (r.d.O < D0) m.od++;
+    W.forEach((w, i) => { if (r.d.N <= w.b && r.d.O >= w.a || i === 0 && r.d.O < w.a) m.cells[i].push(r); });
+  }
+  return { W, rows: [...M.values()].sort((a, b) => Math.max(...b.cells.map(c => c.length)) - Math.max(...a.cells.map(c => c.length)) || b.all - a.all) };
+}
+const LAP = { tuan: "Hằng tuần", thang: "Hằng tháng", quy: "Hằng quý" };
+/* Ngày của lần lặp kế tiếp: lùi đến kỳ đầu tiên chưa quá hạn, ngày cuối tháng không tràn sang tháng sau */
+function nextDates(t, D0) {
+  const N = dn(t.bdkh), O = dn(t.dlkh); if (N == null || O == null || !LAP[t.lap]) return null;
+  const mv = (n, i) => { if (t.lap === "tuan") return n + 7 * i; const d = new Date(n * MS), m = d.getUTCMonth() + i * (t.lap === "quy" ? 3 : 1), last = new Date(Date.UTC(d.getUTCFullYear(), m + 1, 0)).getUTCDate(); return Date.UTC(d.getUTCFullYear(), m, Math.min(d.getUTCDate(), last)) / MS; };
+  let i = 1; while (mv(O, i) < D0 && i < 600) i++;
+  return { bdkh: ds(mv(O, i) - (O - N)), dlkh: ds(mv(O, i)) };
+}
+/* Đổi trạng thái và giữ các trường liên quan khớp nhau */
+function setTT(v, tt, today) {
+  const was = v.tt; v.tt = tt;
+  if (tt === "Hoàn thành") { v.httt = v.httt || today; v.tien = 1; if (!v.bdtt) v.bdtt = v.bdkh && v.bdkh <= v.httt ? v.bdkh : v.httt; }
+  else { v.httt = ""; if (+v.tien === 1 && was === "Hoàn thành") v.tien = .9; if (tt === "Đang xử lý" && !v.bdtt) v.bdtt = today; }
+  return v;
+}
+/* Luỹ kế số việc phải xong theo kế hoạch và số việc đã xong thật */
+function curve(rows, D0) {
+  const R = rows.filter(r => r.d.sys !== "Hủy" && r.d.O != null); if (R.length < 3) return null;
+  const a = Math.min(...R.map(r => Math.min(r.d.O, r.d.Q ?? r.d.O)), D0) - 1, b = Math.max(...R.map(r => r.d.O), D0), step = Math.max(1, Math.ceil((b - a) / 60)), pts = [];
+  const at = x => ({ x, kh: R.filter(r => r.d.O <= x).length, tt: x <= D0 ? R.filter(r => r.d.Q != null && r.d.Q <= x).length : null });
+  for (let x = a; x < b; x += step) { pts.push(at(x)); if (x < D0 && x + step > D0) pts.push(at(D0)); } pts.push(at(b));
+  return { pts, total: R.length, now: at(D0) };
+}
+
+root.PMO = { DEF, isDone, blockers, depLoops, pushPlan, critical, load, LAP, nextDates, setTT, curve, dn, ds, todayStr, d0Of, derive, grp, score, waiting, health, projects, kyRange, nextCode, MS };
 })(typeof window !== "undefined" ? window : globalThis);

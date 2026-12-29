@@ -22,4 +22,17 @@ const H=(o)=>{const t={...base,...o};return {t,d:P.derive(t,cfg,D0)}}, late={bdk
 eq('14 sức khoẻ',[k([H({...late,uu:'P1'}),H(run)]),k([H({...late,uu:'P2'}),H(run)]),k([H({...run,appr:'Chờ duyệt'})]),k([H({...run,uu:'P1'})]),k([H({...late,uu:'P1',tt:'Hủy'})]),k([H(fin)])],['do','va','va','xa',undefined,'xong']);
 const pj=P.projects([H({...run,id:'A',cap:'Dự án',nskh:100}),H({...late,id:'B',cap:'Đầu việc',parent:'A',uu:'P1',nskh:40,cptt:30}),H({...fin,id:'C',cap:'Đầu việc',parent:'B',cptt:5}),H({...run,id:'D',cap:'Đầu việc'}),H({...run,id:'E',cap:'Hạng mục',uu:'P2'}),H({...run,id:'F',cap:'Đầu việc',parent:'G'}),H({...run,id:'G',cap:'Đầu việc',parent:'F'})]);
 eq('15 dự án: việc cháu, ngân sách không cộng trùng',pj.map(x=>[x.r.t.id,x.kids.length,x.done,x.h.k,x.plan,x.spent]),[['A',2,1,'do',100,35],['E',0,0,'xa',0,0]]);
+const Mp=l=>new Map(l.map(t=>[t.id,t])), d3=Mp([{id:'A',bdkh:'2026-12-01',dlkh:'2026-12-25'},{id:'B',dep:['A'],bdkh:'2026-12-21',dlkh:'2026-12-23'},{id:'C',dep:['B'],bdkh:'2026-12-24',dlkh:'2026-12-24'},{id:'D',dep:['A'],bdkh:'2027-01-05',dlkh:'2027-01-06'},{id:'E',dep:['A'],bdkh:'2026-12-10',dlkh:'2026-12-11',tt:'Hoàn thành',httt:'2026-12-11'}]);
+eq('16 dời việc phía sau',P.pushPlan('A',d3),[{id:'B',bdkh:'2026-12-26',dlkh:'2026-12-28'},{id:'C',bdkh:'2026-12-29',dlkh:'2026-12-29'}]);
+eq('17 việc bị chặn, chống vòng lặp',[P.blockers(d3.get('B'),d3).map(x=>x.id),P.blockers({dep:['E','X']},d3).length,P.depLoops('A','C',d3),P.depLoops('C','A',d3),P.depLoops('A','A',d3)],[['A'],0,true,false,true]);
+const cr=[{id:'A',bdkh:'2026-12-01',dlkh:'2026-12-05'},{id:'B',dep:['A'],bdkh:'2026-12-06',dlkh:'2026-12-20'},{id:'C',dep:['A'],bdkh:'2026-12-06',dlkh:'2026-12-10'},{id:'D',bdkh:'2026-12-06',dlkh:'2026-12-20'}].map(H);
+eq('18 đường găng',[...P.critical(cr)],['A','B']); eq('18b không khai phụ thuộc thì không có',P.critical([H(run),H(late)]).size,0);
+const ld=P.load([H({...run,id:'1',pic:'X'}),H({...late,id:'2',pic:'X'}),H({...run,id:'3',pic:'X',bdkh:'2026-12-28',dlkh:'2027-01-02'}),H({...run,id:'4',pic:'Y',cap:'Dự án'}),H({...fin,id:'5',pic:'X'})],D0,3);
+eq('19 khối lượng theo tuần',[P.ds(ld.W[0].a),ld.rows.map(r=>[r.n,r.cells.map(c=>c.length),r.od])],['2026-12-14',[['X',[2,1,2],1]]]);
+eq('20 ngày lặp lại',[P.nextDates({lap:'thang',bdkh:'2027-01-30',dlkh:'2027-01-31'},P.dn('2027-01-31')),P.nextDates({lap:'tuan',bdkh:'2026-11-02',dlkh:'2026-11-03'},D0),P.nextDates({bdkh:'2026-11-02',dlkh:'2026-11-03'},D0)],[{bdkh:'2027-02-27',dlkh:'2027-02-28'},{bdkh:'2026-12-21',dlkh:'2026-12-22'},null]);
+const s1=P.setTT({bdkh:'2026-12-01',tt:'Đang xử lý',tien:.4},'Hoàn thành','2026-12-20'),s2=P.setTT({...s1},'Đang xử lý','2026-12-20');
+eq('21 đổi trạng thái giữ dữ liệu khớp',[s1.httt,s1.tien,s1.bdtt,s2.httt,s2.tien,T({bdkh:'2026-12-01',dlkh:'2026-12-25',...s1}).loi,T({bdkh:'2026-12-01',dlkh:'2026-12-25',...s2}).loi],['2026-12-20',1,'2026-12-01','',.9,'OK','OK']);
+const cv=P.curve([H(run),H(late),H(fin),H({...late,tt:'Hủy'})],D0); eq('22 kế hoạch và thực tế',[cv.total,cv.now.kh,cv.now.tt,cv.pts.at(-1).kh,cv.pts.at(-1).tt],[3,2,1,3,null]);
+require('../templates.js'); const TP=globalThis.PMO_MAU;
+eq('23 mẫu dự án hợp lệ',TP.flatMap(m=>m.viec.filter((v,i)=>!cfg.bps.some(b=>b.ma===v.bp)||!cfg.nhoms.includes(v.nhom)||!cfg.uus.some(u=>u.ma===v.uu)||v.den<v.tu||(v.sau||[]).some(j=>j>=i||m.viec[j].den>=v.tu)).map(v=>m.ten+': '+v.ten)),[]);
 console.log(ok,'pass',fail,'fail');if(fail)process.exit(1);
