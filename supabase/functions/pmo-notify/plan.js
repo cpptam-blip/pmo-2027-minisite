@@ -3,7 +3,7 @@
 const DAY = 864e5, dn = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? Date.parse(s + 'T00:00:00Z') / DAY : null, dm = s => s.slice(8, 10) + '/' + s.slice(5, 7);
 const cut = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).trim() + '…' : s; };
 export const isOpen = t => t.tt !== 'Hủy' && t.tt !== 'Hoàn thành' && dn(t.httt) == null;
-export const HOUR0 = 8, PM = 16, QUIET = [7, 23]; // giờ Việt Nam: nhắc sáng mặc định, nhắc chiều, khung được gửi tin tức thời
+export const HOUR0 = 8, PM = 16, QUIET = [7, 23]; // giờ Việt Nam: nhắc sáng mặc định, nhắc chiều, khung được gửi tin tức thời (trừ trao đổi)
 // Từ chối dời hạn vẫn để trạng thái "Đã duyệt", nên lấy câu trong nhật ký
 const said = t => { const m = (t.log || []).at(-1)?.msg || ''; return /^(Duyệt|Phê duyệt|Từ chối)/.test(m) ? cut(m.replace(/deadline/g, 'hạn').replace(' → ', ' sang '), 160) : t.appr; };
 const list = (L, f, n) => L.slice(0, n).map(f).join('\n') + (L.length > n ? `\nvà ${L.length - n} việc khác` : '');
@@ -27,7 +27,8 @@ export function plan(st, now) {
     }
   }
   const quiet = h < QUIET[0] || h >= QUIET[1];
-  if (!quiet) for (const { kind, cd, items } of box.values()) {
+  for (const { kind, cd, items } of box.values()) {
+    if (quiet && kind !== 'cm') continue; // trao đổi báo ngay cả ban đêm (Bryan chốt 30/12/2026), tin khác đợi tới sáng
     const keys = items.map(x => x.key), L = items.filter(x => !x.own), n = L.length, one = L[0], url = n === 1 ? '#viec-' + one.t.id : kind === 'duyet' ? '#phe-duyet' : '#cua-toi';
     if (!n) { out.push({ keys, cd, kind, title: '', body: '', url: '' }); continue; } // tự giao cho mình: chỉ ghi nhớ, không nhắn
     const due = t => t.dlkh ? `, hạn ${dm(t.dlkh)}` : '', nm = x => '- ' + cut(x.t.ten, 80) + due(x.t);
