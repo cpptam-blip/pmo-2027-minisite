@@ -16,7 +16,9 @@ const DEF = {
     { ten: "Giải trí", ma: "ENT", truong: "Entertainment Director" },
     { ten: "Bảo trì", ma: "MNT", truong: "Trưởng Bảo trì" },
     { ten: "Vận hành Outlet", ma: "OPS", truong: "Outlet Manager" },
-    { ten: "Sales B2B", ma: "B2B", truong: "Trưởng phòng Sales B2B" }
+    { ten: "Sales B2B", ma: "B2B", truong: "Trưởng phòng Sales B2B" },
+    { ten: "Training", ma: "TRN", truong: "Training Manager" },
+    { ten: "Giám sát nội bộ", ma: "GSN", truong: "Trưởng BP Giám sát nội bộ" }
   ],
   nhoms: ["Chiến lược & Kế hoạch","Vận hành & Dịch vụ","Sự kiện & Show","Marketing & Truyền thông","Mua sắm & CAPEX","Nhân sự & Đào tạo","Tài chính & Ngân sách","Bảo trì & An toàn","Pháp lý & Giấy phép","Công nghệ & Hệ thống","Kinh doanh & B2B","F&B – Menu & Sản phẩm"],
   uus: [ { ma: "P1", mota: "Khẩn cấp & Quan trọng", w: 4 }, { ma: "P2", mota: "Quan trọng", w: 3 }, { ma: "P3", mota: "Bình thường", w: 2 }, { ma: "P4", mota: "Thấp", w: 1 } ],
@@ -25,15 +27,17 @@ const DEF = {
   pics: [
     ["Event Manager","Event","Toàn hệ thống"],["Event Executive","Event","Toàn hệ thống"],["Ent. Director","Giải trí","Toàn hệ thống"],["Artist Booking Executive","Giải trí","Toàn hệ thống"],
     ["Marketing Lead","Marketing","Toàn hệ thống"],["Content & Social Executive","Marketing","Toàn hệ thống"],["Purchasing Lead","Mua hàng","Toàn hệ thống"],["Thủ kho","Mua hàng","Toàn hệ thống"],
-    ["Kế toán trưởng","Kế toán","Toàn hệ thống"],["Kế toán tổng hợp","Kế toán","Toàn hệ thống"],["HR Manager","Nhân sự","Toàn hệ thống"],["Training Executive","Nhân sự","Toàn hệ thống"],
+    ["Kế toán trưởng","Kế toán","Toàn hệ thống"],["Kế toán tổng hợp","Kế toán","Toàn hệ thống"],["HR Manager","Nhân sự","Toàn hệ thống"],["Training Executive","Training","Toàn hệ thống"],
     ["Trưởng Bảo trì","Bảo trì","Toàn hệ thống"],["Kỹ thuật âm thanh – ánh sáng","Bảo trì","Toàn hệ thống"],["Outlet Manager","Vận hành Outlet","Toàn hệ thống"],["GM KALÀ KALÀ","Vận hành Outlet","KALÀ KALÀ"],
     ["OM The 1920's Lounge","Vận hành Outlet","The 1920's Lounge"],["OM On The Radio","Vận hành Outlet","On The Radio"],["Ban Giám đốc","Vận hành Outlet","Toàn hệ thống"],["Giám đốc Dịch vụ","Vận hành Outlet","Toàn hệ thống"],
     ["Trưởng phòng Sales B2B","Sales B2B","Toàn hệ thống"],["Merchandise Lead","Marketing","Toàn hệ thống"],["CRM Executive","Marketing","Toàn hệ thống"],["Chuyên viên khách quốc tế","Marketing","Toàn hệ thống"],
-    ["Training Manager","Nhân sự","Toàn hệ thống"],["IT/POS","Kế toán","Toàn hệ thống"],["Bếp trưởng bếp trung tâm","Vận hành Outlet","Toàn hệ thống"],["Bếp trưởng KALÀ","Vận hành Outlet","KALÀ KALÀ"],
+    ["Training Manager","Training","Toàn hệ thống"],["IT/POS","Kế toán","Toàn hệ thống"],["Bếp trưởng bếp trung tâm","Vận hành Outlet","Toàn hệ thống"],["Bếp trưởng KALÀ","Vận hành Outlet","KALÀ KALÀ"],
     ["Bar trưởng KALÀ","Vận hành Outlet","KALÀ KALÀ"],["Reservation KALÀ","Vận hành Outlet","KALÀ KALÀ"],["Bar trưởng 1920","Vận hành Outlet","The 1920's Lounge"],["Head Chef & Bar Manager OTR","Vận hành Outlet","On The Radio"],
-    ["Music Director OTR","Giải trí","On The Radio"]
+    ["Music Director OTR","Giải trí","On The Radio"],["Trưởng phòng Mua hàng","Mua hàng","Toàn hệ thống"],["Trưởng phòng Nhân sự","Nhân sự","Toàn hệ thống"],["Marketing Manager","Marketing","Toàn hệ thống"],["Entertainment Director","Giải trí","Toàn hệ thống"],
+    ["Nhân viên Nhân sự","Nhân sự","Toàn hệ thống"],["Nhân viên Sales B2B","Sales B2B","Toàn hệ thống"],
+    ["Trưởng BP Giám sát nội bộ","Giám sát nội bộ","Toàn hệ thống"],["Nhân viên Giám sát nội bộ","Giám sát nội bộ","Toàn hệ thống"]
   ].map(([ten, bp, outlet]) => ({ ten, bp, outlet })),
-  duyets: ["CEO","COO","Ban Giám đốc","Giám đốc Khối Dịch vụ","Trưởng phòng Mua hàng","Kế toán trưởng","Trưởng phòng Nhân sự","Marketing Manager","Event Manager","Entertainment Director","Trưởng Bảo trì","Outlet Manager","Trưởng phòng Sales B2B","GM KALÀ KALÀ","OM The 1920's Lounge","OM On The Radio","HR Manager","Training Manager","Purchasing Lead","Marketing Lead","Merchandise Lead","Ent. Director","Music Director OTR","Head Chef & Bar Manager OTR","Bếp trưởng bếp trung tâm","Bếp trưởng KALÀ","Bar trưởng KALÀ","Bar trưởng 1920","Event Executive","Artist Booking Executive","Content & Social Executive","CRM Executive","Chuyên viên khách quốc tế"],
+  duyets: ["CEO","COO","Ban Giám đốc","Giám đốc Khối Dịch vụ","Trưởng phòng Mua hàng","Kế toán trưởng","Trưởng phòng Nhân sự","Marketing Manager","Event Manager","Entertainment Director","Trưởng Bảo trì","Outlet Manager","Trưởng phòng Sales B2B","GM KALÀ KALÀ","OM The 1920's Lounge","OM On The Radio","HR Manager","Training Manager","Trưởng BP Giám sát nội bộ","Purchasing Lead","Marketing Lead","Merchandise Lead","Ent. Director","Music Director OTR","Head Chef & Bar Manager OTR","Bếp trưởng bếp trung tâm","Bếp trưởng KALÀ","Bar trưởng KALÀ","Bar trưởng 1920","Event Executive","Artist Booking Executive","Content & Social Executive","CRM Executive","Chuyên viên khách quốc tế"],
   p: { batDau: "2026-12-14", ketThuc: "2030-12-31", ghiDe: "", csNam: 15, csThang: 7, nguong: 3,
        w: [0.35, 0.25, 0.2, 0.1, 0.1], a: 90, b: 75, c: 60, muctieu: 85, tai: 4, nhac: 8 }
 };

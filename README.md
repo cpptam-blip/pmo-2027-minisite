@@ -63,6 +63,8 @@ Việc làm tay một lần:
 ### Người dùng và vai trò
 Trong app: **Danh mục & Cài đặt → Người dùng / Vai trò** (cần quyền "Người dùng và vai trò"). Mỗi vai trò có danh sách quyền và danh sách outlet được tạo, sửa việc. Người dùng có thể giới hạn thêm theo bộ phận; `chuc_danh` dùng để nhận việc mình là PIC hoặc người phê duyệt. Quyền được kiểm tra ở database (RLS, bảng `members` và `app_roles`).
 
+Mỗi bộ phận khối văn phòng có sẵn hai vai trò "Trưởng BP" và "Nhân viên" (cột `app_roles.bo_phan`): gán vai trò thì người dùng tự thuộc bộ phận đó (trigger `member_bp`). Kiểm thử: `tests/db_vai_tro_test.sql`.
+
 Đăng nhập bằng mật khẩu, hoặc link qua email cho lần đầu. Dịch vụ email có sẵn của Supabase chỉ gửi 2 email mỗi giờ; dùng cho cả team cần cấu hình SMTP riêng.
 
 `access.js` (đăng nhập, người dùng, vai trò) dùng chung với repo `roster-fnb`: sửa ở một nơi thì chép sang nơi còn lại. Các file migration `rev_*` thuộc app `doanh-thu-outlet`, để ở đây vì chung một dự án Supabase. Kiểm thử phân quyền: `tests/db_quyen_test.sql`.

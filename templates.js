@@ -20,7 +20,7 @@ root.PMO_MAU = [
     V("Chốt nhà cung cấp và nguồn nguyên liệu", "PUR", "Mua sắm & CAPEX", "P2", -14, -7, [1], "Báo giá, lịch giao"),
     V("Chụp ảnh, thiết kế và in menu", "MKT", "Marketing & Truyền thông", "P2", -10, -4, [2], "Menu in và bản điện tử"),
     V("Cài món và giá lên phần mềm bán hàng", "ACC", "Công nghệ & Hệ thống", "P2", -10, -5, [2], "Món bán được trên máy"),
-    V("Đào tạo phục vụ, bar và bếp", "HR", "Nhân sự & Đào tạo", "P2", -6, -2, [1], "Danh sách đã qua kiểm tra"),
+    V("Đào tạo phục vụ, bar và bếp", "TRN", "Nhân sự & Đào tạo", "P2", -6, -2, [1], "Danh sách đã qua kiểm tra"),
     V("Bán chính thức và theo dõi hai tuần đầu", "OPS", "Vận hành & Dịch vụ", "P2", 0, 14, [4, 5, 6], "Số bán, tỷ lệ giá vốn từng món") ] },
   { ma: "promo", ten: "Khuyến mãi, happy hour", moc: "Ngày bắt đầu chạy", goi: "Chương trình ", bp: "MKT", nhom: "Marketing & Truyền thông", viec: [
     V("Chốt cơ chế, khung giờ và chỉ tiêu", "MKT", "Chiến lược & Kế hoạch", "P1", -21, -16, [], "Tờ trình"),
@@ -35,7 +35,7 @@ root.PMO_MAU = [
     V("Đăng tin và lọc hồ sơ", "HR", "Nhân sự & Đào tạo", "P2", -29, -18, [0]),
     V("Phỏng vấn và chốt danh sách", "OPS", "Nhân sự & Đào tạo", "P2", -17, -11, [1], "Danh sách nhận việc"),
     V("Hợp đồng, đồng phục, tài khoản chấm công", "HR", "Pháp lý & Giấy phép", "P2", -10, -5, [2]),
-    V("Đào tạo quy trình, an toàn và phục vụ", "HR", "Nhân sự & Đào tạo", "P1", -4, -1, [3], "Kết quả kiểm tra"),
+    V("Đào tạo quy trình, an toàn và phục vụ", "TRN", "Nhân sự & Đào tạo", "P1", -4, -1, [3], "Kết quả kiểm tra"),
     V("Kèm việc và đánh giá sau hai tuần", "OPS", "Nhân sự & Đào tạo", "P3", 0, 14, [4], "Phiếu đánh giá") ] },
   { ma: "baotri", ten: "Bảo trì, sửa chữa lớn", moc: "Ngày bắt đầu thi công", goi: "Bảo trì ", bp: "MNT", nhom: "Bảo trì & An toàn", viec: [
     V("Khảo sát hiện trạng và lập danh sách hạng mục", "MNT", "Bảo trì & An toàn", "P1", -28, -22, [], "Biên bản khảo sát"),

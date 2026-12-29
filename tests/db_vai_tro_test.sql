@@ -1,0 +1,23 @@
+-- Vai trò theo bộ phận: chạy trên Postgres trống sau toàn bộ migrations. Không in "SAI" là đạt.
+insert into members(email,role,chuc_danh,bo_phan) values ('a@x.vn','admin','CEO',null),('t@x.vn','tbp_trn','Training Manager',null),('n@x.vn','nv_trn','Training Executive','Marketing');
+insert into app_members(app,email,role) values ('roster','a@x.vn','admin');
+delete from docs; insert into docs(path,coll,data) values ('tasks/T1','tasks','{"outlet":"Toàn hệ thống","bp":"Training","pic":"Training Executive"}'),('tasks/T2','tasks','{"outlet":"KALÀ KALÀ","bp":"Training","pic":"Training Manager"}'),('tasks/M1','tasks','{"outlet":"KALÀ KALÀ","bp":"Marketing","pic":"Training Executive"}'),('tasks/D1','tasks','{"outlet":"KALÀ KALÀ","bp":"Marketing","duyet":"Training Manager"}');
+create function pg_temp.eq(what text, got text, want text) returns void language plpgsql as $$ begin if got is distinct from want then raise warning 'SAI %: % thay vì %', what, got, want; end if; end $$;
+create function pg_temp.n(q text) returns text language plpgsql as $$ declare c int; begin execute q; get diagnostics c = row_count; return c; exception when insufficient_privilege then return 'chặn'; end $$;
+select pg_temp.eq('số vai trò', count(*)::text, '20') from app_roles where bo_phan is not null;
+select pg_temp.eq('tự gán bộ phận', string_agg(bo_phan, ',' order by email), 'Training,Training') from members where role like '%trn';
+update members set bo_phan = null where email='t@x.vn'; select pg_temp.eq('không bỏ được bộ phận', bo_phan, 'Training') from members where email='t@x.vn';
+update members set role='admin', bo_phan=null where email='n@x.vn'; select pg_temp.eq('vai trò khác để trống được', bo_phan, null) from members where email='n@x.vn'; update members set role='nv_trn' where email='n@x.vn';
+set role authenticated; set request.jwt.claims='{"email":"t@x.vn"}';
+select pg_temp.eq('trưởng xem hết', count(*)::text, '4') from docs;
+select pg_temp.eq('trưởng sửa bp mình và việc mình duyệt', pg_temp.n($$update docs set data=data||'{"x":1}'$$), '3');
+select pg_temp.eq('trưởng tạo bp mình', pg_temp.n($$insert into docs values('tasks/N1','tasks','{"outlet":"On The Radio","bp":"Training"}')$$), '1');
+select pg_temp.eq('trưởng tạo bp khác', pg_temp.n($$insert into docs values('tasks/N2','tasks','{"outlet":"On The Radio","bp":"Marketing"}')$$), 'chặn');
+select pg_temp.eq('trưởng xoá bp khác', pg_temp.n($$delete from docs where path='tasks/M1'$$), '0');
+select pg_temp.eq('trưởng cấp mã', next_seq('TRN-KALA')::text, '1');
+select pg_temp.eq('trưởng đổi vai trò', pg_temp.n($$update app_roles set perms='{users}'$$), '0');
+set request.jwt.claims='{"email":"n@x.vn"}';
+select pg_temp.eq('nhân viên chỉ sửa việc mình', pg_temp.n($$update docs set data=data||'{"x":2}'$$), '1');
+select pg_temp.eq('nhân viên tạo việc', pg_temp.n($$insert into docs values('tasks/N3','tasks','{"outlet":"On The Radio","bp":"Training"}')$$), 'chặn');
+select pg_temp.eq('nhân viên xoá', pg_temp.n($$delete from docs$$), '0');
+reset role;
