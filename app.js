@@ -188,8 +188,8 @@ function inbox() {
 const ago = at => { const m = Math.round((Date.now() - at) / 6e4); return m < 1 ? "vừa xong" : m < 60 ? m + " phút trước" : m < 1440 ? Math.round(m / 60) + " giờ trước" : m < 10080 ? Math.round(m / 1440) + " ngày trước" : new Date(at).toLocaleDateString("vi-VN"); };
 function bellOpen(at) {
   const x = inbox(), row = (n, a, b, un) => `<button class="nt${un ? " un" : ""}" data-v="${esc(n.t.id)}"><span>${a}</span><b>${esc(n.t.ten)}</b><small>${b}</small></button>`;
-  if (!popOpen(at, `<div class="nh"><h2>Thông báo</h2></div>${!st.me ? `<p class="pe">Chọn chức danh ở menu tài khoản để nhận thông báo.</p>` : `<div class="ns">${x.todo.length ? `<p class="pt">Cần làm</p>${x.todo.slice(0, 12).map(n => row(n, `<em class="${n.bad ? "s-qh" : "s-sd"}">${n.k}</em>`, esc(n.s))).join("")}` : ""}${x.news.length ? `<p class="pt">Cập nhật</p>${x.news.map(n => row(n, `${esc(n.by)}${n.tag ? " nhắc đến bạn" : ""}<time>${ago(n.at)}</time>`, esc(n.s), n.at > x.seen)).join("")}` : ""}${!x.todo.length && !x.news.length ? `<p class="pe">Không có gì mới. Việc giao cho bạn, trao đổi và phê duyệt sẽ hiện ở đây.</p>` : ""}</div>`}`, 400)) return;
-  $("pop").onclick = e => { const b = e.target.closest("[data-v]"); if (b) { popClose(); openTask(b.dataset.v); } };
+  if (!popOpen(at, `<div class="nh"><h2>Thông báo</h2>${window.PMO_NHAC?.ready() ? `<button class="lnk" data-nhac>Cài nhắc việc</button>` : ""}</div>${!st.me ? `<p class="pe">Chọn chức danh ở menu tài khoản để nhận thông báo.</p>` : `<div class="ns">${x.todo.length ? `<p class="pt">Cần làm</p>${x.todo.slice(0, 12).map(n => row(n, `<em class="${n.bad ? "s-qh" : "s-sd"}">${n.k}</em>`, esc(n.s))).join("")}` : ""}${x.news.length ? `<p class="pt">Cập nhật</p>${x.news.map(n => row(n, `${esc(n.by)}${n.tag ? " nhắc đến bạn" : ""}<time>${ago(n.at)}</time>`, esc(n.s), n.at > x.seen)).join("")}` : ""}${!x.todo.length && !x.news.length ? `<p class="pe">Không có gì mới. Việc giao cho bạn, trao đổi và phê duyệt sẽ hiện ở đây.</p>` : ""}</div>`}`, 400)) return;
+  $("pop").onclick = e => { if (e.target.closest("[data-nhac]")) { popClose(); return PMO_NHAC.open(); } const b = e.target.closest("[data-v]"); if (b) { popClose(); openTask(b.dataset.v); } };
   lsSet("pmo.seen", Date.now()); $("nBell").hidden = true;
 }
 
@@ -225,7 +225,9 @@ const VIEWS = ["tong-quan", "du-an", "cong-viec", "thang", "gantt", "khoi-luong"
 /* Mục chính có trang con; địa chỉ cũ (#thang, #gantt, #phe-duyet, #hieu-qua) vẫn mở đúng trang */
 const SUBS = { "cong-viec": [["cong-viec", "Bảng", "bang"], ["cong-viec", "Kanban", "kanban"], ["thang", "Lịch"], ["gantt", "Gantt"], ["khoi-luong", "Khối lượng"]], "cua-toi": [["cua-toi", "Việc của tôi"], ["phe-duyet", "Mọi việc chờ duyệt"]], "bao-cao": [["bao-cao", "Báo cáo kỳ"], ["hieu-qua", "Hiệu quả"]] };
 const secOf = v => Object.keys(SUBS).find(k => SUBS[k].some(x => x[0] === v)) || v;
-function route() { const h = location.hash.slice(1); st.view = VIEWS.includes(h) ? h : "tong-quan"; render(); }
+let want = ""; // việc cần mở khi vào từ thông báo (#viec-<mã>)
+const openWant = () => { if (!want || !loaded || !cfgLoaded) return; const id = want; want = ""; TASKS.has(id) ? openTask(id) : toast("Không tìm thấy việc này, có thể đã bị xoá."); };
+function route() { let h = location.hash.slice(1); const m = /^viec-([\w-]+)$/.exec(h); if (m) { want = m[1]; h = "cua-toi"; history.replaceState(null, "", "#cua-toi"); setTimeout(openWant); } st.view = VIEWS.includes(h) ? h : "tong-quan"; render(); }
 addEventListener("hashchange", route);
 document.querySelector("#nav").addEventListener("click", e => { if (e.target.closest("[data-v=du-an]")) { st.pj = ""; if (st.view === "du-an") render(); } });
 function go(v, patch) { Object.assign(st, patch || {}); if (location.hash.slice(1) !== v) location.hash = v; else render(); save(); }
@@ -848,6 +850,7 @@ function vCfg() {
     <label>Cửa sổ sắp triển khai – tháng (ngày)<input type="number" id="p_csThang" value="${p.csThang}"${dis}></label>
     <label>Ngưỡng cảnh báo sắp đến hạn (ngày)<input type="number" id="p_nguong" value="${p.nguong}"${dis}></label>
     <label>Số việc cùng lúc tối đa mỗi người<input type="number" id="p_tai" min="1" value="${p.tai}"${dis}></label>
+    <label>Giờ gửi nhắc việc buổi sáng<select id="p_nhac"${dis}>${[5, 6, 7, 8, 9, 10, 11, 12].map(h => `<option value="${h}"${h === (+p.nhac || 8) ? " selected" : ""}>${h}:00</option>`).join("")}</select></label>
     ${["Đúng hạn", "Hoàn thành", "Tiến độ có trọng số", "Hoàn thành P1", "Tuân thủ ngân sách"].map((l, i) => `<label>Trọng số: ${l} (%)<input type="number" id="p_w${i}" value="${Math.round(p.w[i] * 1000) / 10}"${dis}></label>`).join("")}
     <label>Ngưỡng loại A<input type="number" id="p_a" value="${p.a}"${dis}></label><label>Ngưỡng loại B<input type="number" id="p_b" value="${p.b}"${dis}></label><label>Ngưỡng loại C<input type="number" id="p_c" value="${p.c}"${dis}></label><label>Điểm mục tiêu<input type="number" id="p_muctieu" value="${p.muctieu}"${dis}></label>
   </div></div>
@@ -869,7 +872,7 @@ function parseCfg() {
   const L = id => $(id).value.split("\n").map(s => s.trim()).filter(Boolean), C = s => s.split("|").map(x => x.trim());
   const c = JSON.parse(JSON.stringify(CFG)), p = c.p, num = id => +$(id).value;
   p.batDau = $("p_batDau").value; p.ketThuc = $("p_ketThuc").value; p.ghiDe = $("p_ghiDe").value;
-  p.csNam = num("p_csNam"); p.csThang = num("p_csThang"); p.nguong = num("p_nguong"); p.tai = Math.max(1, num("p_tai") || 4);
+  p.csNam = num("p_csNam"); p.csThang = num("p_csThang"); p.nguong = num("p_nguong"); p.tai = Math.max(1, num("p_tai") || 4); p.nhac = num("p_nhac");
   p.w = [0, 1, 2, 3, 4].map(i => num("p_w" + i) / 100); p.a = num("p_a"); p.b = num("p_b"); p.c = num("p_c"); p.muctieu = num("p_muctieu");
   c.outlets = L("c_out").map(C).map(([ten, ma, mau]) => ({ ten, ma: ma || ten.slice(0, 4).toUpperCase(), mau: /^#[0-9a-f]{3,8}$/i.test(mau || "") ? mau : "#888888" }));
   c.bps = L("c_bp").map(C).map(([ten, ma, truong]) => ({ ten, ma: ma || ten.slice(0, 3).toUpperCase(), truong: truong || "" }));
@@ -1222,7 +1225,8 @@ document.addEventListener("click", async e => {
   else if (a === "saveCfg") { const { c, errs } = parseCfg(); if (errs.length) { $("cfgMsg").innerHTML = `<p class="msg err">${errs.map(esc).join("<br>")}</p>`; return; } try { await db.doc("config/main").set(c); CFG = c; $("cfgMsg").innerHTML = `<p class="msg ok">Đã lưu cài đặt.</p>`; render(); toast("Đã lưu cài đặt"); } catch (err) { $("cfgMsg").innerHTML = `<p class="msg err">Không lưu được (${esc(err?.code || "lỗi")}).</p>`; } }
   else if (a === "delSample") { const ids = [...TASKS.values()].filter(t => t.sample).map(t => t.id); ask(`<h2>Xoá ${ids.length} việc mẫu?</h2><p>Chỉ xoá các việc được đánh dấu là dữ liệu mẫu.</p>`, "Xoá việc mẫu", async () => { for (const id of ids) { try { await db.doc("tasks/" + id).delete(); } catch (err) {} } toast("Đã xoá dữ liệu mẫu"); }); }
   else if (a === "doImport") doImport();
-  else if (a === "logout" && SB) { await SB.auth.signOut(); location.reload(); }
+  else if (a === "nhac") PMO_NHAC.open();
+  else if (a === "logout" && SB) { try { await PMO_NHAC.off(); } catch (x) { console.warn(x); } await SB.auth.signOut(); location.reload(); }
   else if (a === "pw" && SB) ACCESS.password(SB, ME.email, false, toast);
   else if (a === "selftest") selftest();
 });
@@ -1276,8 +1280,9 @@ async function connectSupabase() {
   canWrite = m.perms.some(p => p !== "view");
   if (ME.cd) { st.me = ME.cd; lsSet("pmo.me", st.me); }
   $("ro").textContent = "Tài khoản của bạn chỉ có quyền xem.";
-  document.querySelector(".me").insertAdjacentHTML("afterend", `<div class="me"><b style="color:var(--ink)">${esc(email)}</b><span>${esc(m.roleName)}${ME.bp ? ", " + esc(ME.bp) : ""}</span><div class="row"><button data-act="pw">Đổi mật khẩu</button><button data-act="logout">Đăng xuất</button></div></div>`);
+  document.querySelector(".me").insertAdjacentHTML("afterend", `<div class="me"><b style="color:var(--ink)">${esc(email)}</b><span>${esc(m.roleName)}${ME.bp ? ", " + esc(ME.bp) : ""}</span><div class="row"><button data-act="nhac">Nhắc việc</button><button data-act="pw">Đổi mật khẩu</button><button data-act="logout">Đăng xuất</button></div></div>`);
   ACCESS.askFirst(SB, session, toast);
+  PMO_NHAC.init({ sb: SB, email: ME.email, admin: can("users"), toast, go: h => { if (cur) return leave(() => { closeDrawer(); location.hash = h; }); location.hash = h; } });
   return window.PMO_SUPABASE.make(SB);
 }
 function loginScreen() { $("main").innerHTML = `<div style="padding:40px 0" id="lg"></div>`; ACCESS.login($("lg"), SB, "Đăng nhập PMO 2027"); }
@@ -1293,12 +1298,12 @@ function start(saved) {
     if (!db) { clearTimeout(timer); loaded = true; canWrite = false; $("main").insertAdjacentHTML("afterbegin", `<p class="msg err">Trình xem này không mở được dữ liệu dùng chung. Hãy đăng nhập claude.ai và mở trang từ link được chia sẻ.</p>`); return; }
     usr = SELF ? null : await window.claude.use("user");
     if (usr) { try { const c = await usr.can("data.write"); if (c === false) canWrite = false; } catch (e) {} }
-    db.doc("config/main").onSnapshot(s => { if (s.exists) { const c = s.data(); CFG = Object.assign(JSON.parse(JSON.stringify(P.DEF)), JSON.parse(JSON.stringify(c))); CFG.p = Object.assign({}, P.DEF.p, c.p || {}); } cfgLoaded = true; if (!cur) render(); }, () => {});
+    db.doc("config/main").onSnapshot(s => { if (s.exists) { const c = s.data(); CFG = Object.assign(JSON.parse(JSON.stringify(P.DEF)), JSON.parse(JSON.stringify(c))); CFG.p = Object.assign({}, P.DEF.p, c.p || {}); } cfgLoaded = true; if (!cur) render(); openWant(); }, () => {});
     db.collection("reports").onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === "removed") NOTES.delete(ch.doc.id); else NOTES.set(ch.doc.id, ch.doc.data()); }); if (st.view === "bao-cao") render(); }, () => {});
     db.collection("tasks").onSnapshot(s => {
       s.docChanges().forEach(ch => { if (ch.type === "removed") TASKS.delete(ch.doc.id); else TASKS.set(ch.doc.id, Object.assign({}, ch.doc.data(), { id: ch.doc.id })); });
       if (!s.metadata.fromCache) { loaded = true; clearTimeout(timer); }
-      renderSoon();
+      renderSoon(); openWant();
     }, err => { clearTimeout(timer); loaded = true; toast("Mất kết nối dữ liệu (" + (err?.code || "lỗi") + ")."); render(); });
   })();
 }

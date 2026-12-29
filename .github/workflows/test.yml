@@ -7,3 +7,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: node tests/logic.test.js
       - run: node tests/report.test.js
+      - run: node tests/notify.test.mjs

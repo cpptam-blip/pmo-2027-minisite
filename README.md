@@ -26,6 +26,8 @@ Các trường mới nằm trong JSON của việc (`dep`, `lap`, `lapNext`, `ck
 | `logic.js` | Toàn bộ công thức (trạng thái hệ thống, số ngày trễ, cờ cảnh báo, kiểm tra dữ liệu, điểm hiệu quả, mã CV) – hàm thuần |
 | `report.js` | Báo cáo ngày, tuần, tháng, năm: tính số liệu theo kỳ và vẽ tờ báo cáo |
 | `app.js` | Các màn hình, form, nhập/xuất Excel, kết nối dữ liệu |
+| `notify.js`, `sw.js` | Bật nhắc việc, nhận thông báo |
+| `supabase/functions/pmo-notify/` | Phần gửi nhắc việc |
 | `db-supabase.js` | Lớp dữ liệu Supabase, cùng giao diện với `claude.use("db")` |
 | `config.js` | URL và anon key Supabase |
 | `supabase/migrations/` | Bảng, phân quyền (RLS), hàm cấp mã CV, dữ liệu mẫu |
@@ -65,7 +67,15 @@ Trong app: **Danh mục & Cài đặt → Người dùng / Vai trò** (cần quy
 
 `access.js` (đăng nhập, người dùng, vai trò) dùng chung với repo `roster-fnb`: sửa ở một nơi thì chép sang nơi còn lại. Các file migration `rev_*` thuộc app `doanh-thu-outlet`, để ở đây vì chung một dự án Supabase. Kiểm thử phân quyền: `tests/db_quyen_test.sql`.
 
+## Nhắc việc (điện thoại và Zalo)
+- `pg_cron` gọi Edge Function `pmo-notify` mỗi 5 phút. `plan.js` chọn tin cần gửi, `push.js` gửi Web Push, `zalo.js` gửi qua Zalo Bot chính thức.
+- Nhắn ngay (7h đến 23h): việc mới giao, việc chờ duyệt, kết quả duyệt, trao đổi. Tổng hợp mỗi sáng (giờ đặt trong Cài đặt), 16h nhắc lại việc hạn hôm nay. Người nhận xác định theo chức danh. Bỏ qua việc mẫu.
+- Mỗi người bật ở chuông, "Cài nhắc việc". Quản trị dán Bot Token một lần ở cùng chỗ; token nằm trong schema riêng, không đọc ra được từ app.
+- Bản deploy của `pmo-notify` là một dòng import theo mã commit: sửa file trong `supabase/functions/pmo-notify/` thì deploy lại với mã commit mới (`verify_jwt=false`, hàm tự kiểm tra khoá).
+- Kiểm thử: `node tests/notify.test.mjs`.
+
 ## Giới hạn hiện tại
-- Chưa có nhắc việc qua email / Zalo; chuông chỉ hiện khi mở app.
+- Chưa nhắc việc qua email.
+- Zalo Bot gói miễn phí: tối đa 50 người và 3.000 tin mỗi tháng (số liệu tháng 12/2026).
 - Muốn viết trao đổi phải có quyền sửa việc đó.
 - Bản trong Claude không có đăng nhập theo vai trò (ô "Bạn là" chỉ để lọc).

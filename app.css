@@ -254,3 +254,9 @@ main{padding:14px 12px 96px}.card{padding:14px}.toast{bottom:74px}.bulk{bottom:6
 }
 @media(max-width:420px){.ph0 [data-act=doneToday]{font-size:0;gap:0;width:40px;padding:0}.form{gap:12px}}
 @media(prefers-reduced-motion:no-preference){.drawer.open .pn{animation:sl .16s ease-out}@keyframes sl{from{transform:translateX(24px);opacity:.5}}button{transition:background .1s}}
+
+/* Nhắc việc */
+.nhi{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:16px 24px 0;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:10px}.nhi p{margin:0;flex:1 1 240px}
+.nhs{border-top:1px solid var(--line);padding:14px 0}.nhs h3{margin:0 0 6px;font-size:15px}.nhs p{margin:0 0 10px}.nhs ol{margin:0 0 10px;padding-left:20px;display:grid;gap:8px}.nhs label{display:grid;gap:5px;margin:0 0 10px;font-size:13px;font-weight:500}.nhs input{width:100%}.nhs details{margin-top:14px}.nhs summary{cursor:pointer;font-weight:600;margin-bottom:10px}
+.nhc{display:inline-block;font-size:22px;letter-spacing:.06em;margin:0 10px 0 6px;font-variant-numeric:tabular-nums;vertical-align:middle}.nh{display:flex;align-items:center;justify-content:space-between;gap:12px}
+@media(max-width:760px){.nhi{margin:12px 12px 0}}@media print{.nhi{display:none}}
