@@ -1005,16 +1005,20 @@ function depAdd(el) {
   pick(el, L.slice(0, 200).map(t => ({ v: t.id, h: `<span class="dl2"><b>${esc(t.ten)}</b><small>${esc(t.outlet)}, hạn ${fD(t.dlkh).slice(0, 5)}</small></span>`, s: t.ten + " " + t.id + " " + t.outlet })), "", v => { cur.v.dep = [...have, v]; drawDep(); liveCheck(); }, { w: 420 });
 }
 /* Cột bên: trao đổi và nhật ký */
+// Chỉ có quyền xem vẫn trả lời được khi liên quan tới việc (cùng điều kiện với hàm pmo_cm_add trong DB)
+const talkOk = t => { const c = ME?.cd; return canEditT(t) || !!c && (t.pic === c || t.duyet === c || (t.cm || []).some(x => x.by === c || x.msg.includes("@" + c))); };
 function drawAct() {
   const pa = $("pa"), t = TASKS.get(cur?.id); if (!pa || !t) return;
-  const ed = canEditT(t), tab = st.actTab || "cm", cm = t.cm || [], lg = t.log || [], keep = $("cmI")?.value || "", foc = document.activeElement?.id === "cmI";
-  pa.innerHTML = `<div class="tabs2"><button data-actt="cm" aria-pressed="${tab === "cm"}">Trao đổi${cm.length ? " " + cm.length : ""}</button><button data-actt="lg" aria-pressed="${tab === "lg"}">Nhật ký</button></div>${tab === "cm" ? `<div class="cms">${cm.map(c => `<div class="cm">${ava(c.by)}<div><b>${esc(c.by)}</b><time>${ago(c.at)}</time><p>${cmHtml(c.msg)}</p></div></div>`).join("") || `<p class="muted small">Chưa có trao đổi. Hỏi, trả lời và cập nhật tình hình ngay tại đây để ai cũng thấy.</p>`}</div>${ed ? `<div class="cmf"><textarea id="cmI" rows="2" maxlength="1500" placeholder="Viết trao đổi, gõ @ để nhắc người" aria-label="Viết trao đổi">${esc(keep)}</textarea><button class="pri" data-act="cmSend">Gửi</button></div>` : `<p class="muted small">Bạn không có quyền sửa việc này nên chỉ xem được trao đổi.</p>`}` : `<div class="cms">${[...lg].reverse().map(l => `<div class="log"><b>${esc(l.by || "")}</b><time>${new Date(l.at).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time><p>${esc(l.msg)}</p></div>`).join("") || `<p class="muted small">Chưa có thay đổi nào.</p>`}</div>`}`;
+  const ed = talkOk(t), tab = st.actTab || "cm", cm = t.cm || [], lg = t.log || [], keep = $("cmI")?.value || "", foc = document.activeElement?.id === "cmI";
+  pa.innerHTML = `<div class="tabs2"><button data-actt="cm" aria-pressed="${tab === "cm"}">Trao đổi${cm.length ? " " + cm.length : ""}</button><button data-actt="lg" aria-pressed="${tab === "lg"}">Nhật ký</button></div>${tab === "cm" ? `<div class="cms">${cm.map(c => `<div class="cm">${ava(c.by)}<div><b>${esc(c.by)}</b><time>${ago(c.at)}</time><p>${cmHtml(c.msg)}</p></div></div>`).join("") || `<p class="muted small">Chưa có trao đổi. Hỏi, trả lời và cập nhật tình hình ngay tại đây để ai cũng thấy.</p>`}</div>${ed ? `<div class="cmf"><textarea id="cmI" rows="2" maxlength="1500" placeholder="Viết trao đổi, gõ @ để nhắc người" aria-label="Viết trao đổi">${esc(keep)}</textarea><button class="pri" data-act="cmSend">Gửi</button></div>` : `<p class="muted small">Bạn đang xem trao đổi. Khi có người nhắc tên bạn, bạn trả lời được ở đây.</p>`}` : `<div class="cms">${[...lg].reverse().map(l => `<div class="log"><b>${esc(l.by || "")}</b><time>${new Date(l.at).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time><p>${esc(l.msg)}</p></div>`).join("") || `<p class="muted small">Chưa có thay đổi nào.</p>`}</div>`}`;
   if (tab === "cm") { const b = pa.querySelector(".cms"); b.scrollTop = b.scrollHeight; } if (foc) $("cmI")?.focus();
 }
 async function cmSend() {
   const i = $("cmI"), msg = i.value.trim(), id = cur.id; if (!msg) return i.focus(); if (!st.me) return toast("Chọn chức danh ở menu tài khoản trước khi trao đổi.");
   const b = document.querySelector('[data-act="cmSend"]'); b.disabled = true;
-  const n = await quick([id], v => { v.cm = [...(v.cm || []), { at: Date.now(), by: st.me, msg }].slice(-200); }, { quiet: true, nolog: true });
+  let n = 0; const t = TASKS.get(id);
+  if (t && !canEditT(t)) { const { data, error } = await SB.rpc("pmo_cm_add", { p_id: id, p_msg: msg }); if (error) { console.warn(error); toast(/fetch|network/i.test(error.message) ? "Mất kết nối mạng, chưa gửi được." : error.message); } else { n = 1; TASKS.set(id, { ...TASKS.get(id), cm: data }); renderSoon(); } }
+  else n = await quick([id], v => { v.cm = [...(v.cm || []), { at: Date.now(), by: st.me, msg }].slice(-200); }, { quiet: true, nolog: true });
   if (n && $("cmI")) $("cmI").value = ""; if (cur?.id === id) drawAct(); $("cmI")?.focus();
 }
 function atPop(i) {

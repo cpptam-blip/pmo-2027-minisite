@@ -20,6 +20,8 @@ const c = t('F', { cm: [{ at: at('2026-12-30T13:58'), by: 'CEO', msg: 'nhờ @B�
 assert.deepEqual(run('2027-01-02T14:00', [c], G([c])), []);
 // ban đêm: trao đổi vẫn báo ngay, việc mới giao đợi tới sáng
 const c2 = t('F', { cm: [{ at: at('2026-12-30T01:37'), by: 'CEO', msg: 'x' }] }); assert.deepEqual(K(run('2026-12-30T01:38', [c2])), ['cm:Marketing Lead']); assert.deepEqual(run('2026-12-30T01:40', [c2], run('2026-12-30T01:38', [c2])[0].keys), []);
+// có người trả lời thì báo người đã hỏi, không báo lại người vừa viết
+const c3 = t('F', { pic: '', cm: [{ at: at('2026-12-30T01:37'), by: 'CEO', msg: '@Bếp trưởng xong chưa' }, { at: at('2026-12-30T01:50'), by: 'Bếp trưởng', msg: 'Rồi' }] }); r = run('2026-12-30T01:51', [c3]); assert.deepEqual(K(r).sort(), ['cm:Bếp trưởng', 'cm:CEO']); assert.equal(r.find(x => x.cd === 'CEO').title, 'Bếp trưởng vừa trả lời trao đổi');
 // tin tổng hợp sáng, chiều
 const L = [t('Q', { dlkh: '2026-12-25' }), t('H', { dlkh: '2026-12-30' }), t('S', { dlkh: '2027-01-01' }), t('X', { dlkh: '2027-03-01' }), t('Z', { dlkh: '2026-12-20', tt: 'Tạm dừng' }), t('W', { pic: '', duyet: 'Marketing Lead', appr: 'Chờ duyệt' })], done = [...G(L), 'duyet|W||Chờ duyệt|'];
 r = run('2026-12-30T08:05', L, done); assert.equal(r.length, 1); assert.equal(r[0].title, 'Hôm nay: 1 quá hạn, 1 đến hạn, 1 sắp đến hạn, 1 chờ duyệt'); assert.match(r[0].body, /Việc Q: trễ 5 ngày\n- Việc H: hạn hôm nay\n- Việc S: còn 2 ngày\n- Việc W: chờ bạn duyệt/);
