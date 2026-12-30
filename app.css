@@ -272,3 +272,8 @@ main{padding:14px 12px 96px}.card{padding:14px}.toast{bottom:74px}.bulk{bottom:6
 @keyframes npin{from{opacity:0;transform:translateY(-8px)}}@media(prefers-reduced-motion:reduce){.npop{animation:none}}@media(max-width:760px){#npops{right:12px;top:58px}}@media print{#npops{display:none}}
 .nhm{margin-top:10px}.nhm summary{cursor:pointer;color:var(--acc);font-weight:550}.nhm ol{margin:8px 0 0;padding-left:20px;display:grid;gap:4px}
 .tb td.tn .mk{flex:none}@media(max-width:760px){.tb td.tn .mk{flex:0 1 auto}}
+/* Trao đổi: câu trả lời nằm dưới tin gốc */
+.cms.tk{gap:16px}.cmg{border-radius:10px}.cmr{margin:6px 0 0 14px;padding-left:20px;border-left:2px solid var(--line);display:grid;gap:8px;justify-items:start}.cmg.on .cmr{border-left-color:var(--acc)}.cm.sm{gap:8px;width:100%;font-size:14px}.cm.sm .av{width:22px;height:22px;font-size:9px}.cmr .lnk{font-size:13px;min-height:24px;padding:0}
+.cm{transition:background .4s;border-radius:8px}.cm.hit{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 14%,transparent)}
+.cmq{display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--acc) 9%,var(--card));border-left:3px solid var(--acc);border-radius:6px;padding:2px 2px 2px 10px;font-size:13px}.cmq span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cmq button{border:0;background:none;width:32px;height:32px;min-height:0;padding:0;display:grid;place-items:center;flex:none}#cmB:empty{display:none}
+@media(max-width:760px){.cmr .lnk{min-height:36px}}

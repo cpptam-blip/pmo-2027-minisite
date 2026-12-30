@@ -8,6 +8,8 @@ export const HOUR0 = 8, PM = 16, QUIET = [7, 23]; // giờ Việt Nam: nhắc s�
 const said = t => { const m = (t.log || []).at(-1)?.msg || ''; return /^(Duyệt|Phê duyệt|Từ chối)/.test(m) ? cut(m.replace(/deadline/g, 'hạn').replace(' → ', ' sang '), 160) : t.appr; };
 const list = (L, f, n) => L.slice(0, n).map(f).join('\n') + (L.length > n ? `\nvà ${L.length - n} việc khác` : '');
 
+const cm0 = (t, at) => t.cm.find(x => x.at === at)?.by;
+
 export function plan(st, now) {
   const vn = new Date(+now + 7 * 36e5), today = vn.toISOString().slice(0, 10), D = dn(today), h = vn.getUTCHours(), seen = new Set(st.keys), out = [];
   const T = st.tasks.filter(t => !t.sample && t.ten), box = new Map();
@@ -23,9 +25,9 @@ export function plan(st, now) {
       if (!(c.at > +now - DAY)) continue;
       const names = st.names.filter(n => c.msg.includes('@' + n)), to = new Set(names.filter(n => !names.some(m => m !== n && m.startsWith(n) && !c.msg.replaceAll('@' + m, '').includes('@' + n)))); // "@Bếp trưởng KALÀ" không báo nhầm "Bếp trưởng"
       if (t.pic) to.add(t.pic);
-      for (const p of t.cm) if (p.at < c.at && st.names.includes(p.by)) to.add(p.by); // người đã trao đổi trước đó cần biết có trả lời
+      for (const p of t.cm) if (p.at < c.at && (!c.re || p.at === c.re || p.re === c.re) && st.names.includes(p.by)) to.add(p.by); // người đã trao đổi trước đó; câu trả lời thì chỉ báo người trong nhóm đó
       to.delete(c.by);
-      for (const cd of to) add('cm', cd, `cm|${t.id}|${c.at}|${cd}`, t, { c, tag: names.includes(cd), re: cd !== t.pic });
+      for (const cd of to) add('cm', cd, `cm|${t.id}|${c.at}|${cd}`, t, { c, tag: names.includes(cd), re: c.re ? cm0(t, c.re) === cd ? 2 : 1 : cd !== t.pic });
     }
   }
   const quiet = h < QUIET[0] || h >= QUIET[1];
@@ -38,7 +40,7 @@ export function plan(st, now) {
       giao: () => n === 1 ? ['Bạn được giao việc mới', `${cut(one.t.ten, 140)}${due(one.t)}`] : [`Bạn được giao ${n} việc mới`, list(L, nm, 5)],
       duyet: () => n === 1 ? [one.t.appr === 'Chờ duyệt dời hạn' ? 'Có việc xin dời hạn' : 'Có việc chờ bạn duyệt', `${cut(one.t.ten, 140)}${one.t.appr === 'Chờ duyệt dời hạn' && one.t.dlDX ? `, xin dời ${one.t.dlkh ? 'từ ' + dm(one.t.dlkh) + ' ' : ''}sang ${dm(one.t.dlDX)}` : due(one.t)}`] : [`${n} việc chờ bạn duyệt`, list(L, nm, 5)],
       kq: () => n === 1 ? ['Có kết quả duyệt', `${cut(one.t.ten, 140)}\n${said(one.t)}`] : [`${n} việc có kết quả duyệt`, list(L, x => `- ${cut(x.t.ten, 80)}: ${said(x.t)}`, 5)],
-      cm: () => n === 1 ? [`${cut(one.c.by, 50)} ${one.tag ? 'nhắc đến bạn' : one.re ? 'vừa trả lời trao đổi' : 'trao đổi về việc của bạn'}`, `${cut(one.t.ten, 80)}\n${cut(one.c.msg, 200)}`] : [`${n} trao đổi mới`, list(L, x => `- ${cut(x.c.by, 30)}: ${cut(x.c.msg, 80)}`, 5)]
+      cm: () => n === 1 ? [`${cut(one.c.by, 50)} ${one.tag ? 'nhắc đến bạn' : one.re === 2 ? 'trả lời bạn' : one.re ? 'vừa trả lời trao đổi' : 'trao đổi về việc của bạn'}`, `${cut(one.t.ten, 80)}\n${cut(one.c.msg, 200)}`] : [`${n} trao đổi mới`, list(L, x => `- ${cut(x.c.by, 30)}: ${cut(x.c.msg, 80)}`, 5)]
     }[kind]();
     out.push({ keys, cd, kind, title, body, url });
   }

@@ -10,7 +10,7 @@ Minisite quản lý dự án kiểu PMO, thay cho file Excel "PMO Dashboard 2027
   - *Kanban*: kéo thả để đổi trạng thái. *Lịch*: theo tháng.
   - *Gantt*: ngày, tuần, tháng; kéo để đổi ngày, việc trước và việc sau, đường găng, kế hoạch gốc.
   - *Khối lượng*: số việc của từng người trong 8 tuần, ngưỡng quá tải đặt ở Cài đặt.
-- **Hồ sơ việc**: danh sách kiểm, việc phải xong trước, lặp lại (xong thì tự tạo kỳ sau), trao đổi có nhắc tên, nhật ký.
+- **Hồ sơ việc**: danh sách kiểm, việc phải xong trước, lặp lại (xong thì tự tạo kỳ sau), trao đổi có nhắc tên và trả lời theo tin gốc (`cm[].re` = `at` của tin gốc), nhật ký.
 - **Việc của tôi**: việc phụ trách và việc chờ duyệt. Chuông ở đầu trang gom việc cần chú ý.
 - **Báo cáo**: theo ngày, tuần (thứ Hai đến Chủ nhật), tháng, năm; tải ảnh dọc, ảnh ngang hoặc in PDF. Nhận định và đề xuất lưu ở `reports/<kỳ>` trong bảng `docs`. Tab **Hiệu quả**: điểm theo bộ phận và outlet, xếp loại A–D.
 - **Cài đặt**: tham số, danh mục, người dùng, vai trò, nhập và xuất Excel.

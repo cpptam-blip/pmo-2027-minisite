@@ -179,7 +179,7 @@ function inbox() {
       else if (mine && d.co === "Sắp đến hạn") todo.push({ t, o: 2, k: daysTo(d.O), s: "Đã làm " + pc(d.tienHL) });
       else if (mine && t.tt === "Chưa bắt đầu" && d.N <= D0) todo.push({ t, o: 3, k: "Đến ngày bắt đầu", s: P.blockers(t, TASKS).length ? "Còn chờ việc trước" : "Bắt đầu được rồi" });
     }
-    for (const c of t.cm || []) if (c.at > since && c.by !== st.me && (mine || talk || t.duyet === st.me || c.msg.includes("@" + st.me))) news.push({ t, at: c.at, by: c.by, s: c.msg, tag: c.msg.includes("@" + st.me) });
+    for (const c of t.cm || []) if (c.at > since && c.by !== st.me && (mine || (c.re ? t.cm.some(x => x.by === st.me && (x.at === c.re || x.re === c.re)) : talk) || t.duyet === st.me || c.msg.includes("@" + st.me))) news.push({ t, at: c.at, by: c.by, s: c.msg, cm: 1, tag: c.msg.includes("@" + st.me), re: c.re && t.cm.some(x => x.at === c.re && x.by === st.me) });
     if (mine || t.duyet === st.me) for (const l of t.log || []) if (l.at > since && l.by !== st.me && !t.sample) news.push({ t, at: l.at, by: l.by, s: l.msg });
   }
   news.sort((a, b) => b.at - a.at); todo.sort((a, b) => a.o - b.o || a.t.uu.localeCompare(b.t.uu));
@@ -187,9 +187,9 @@ function inbox() {
 }
 const ago = at => { const m = Math.round((Date.now() - at) / 6e4); return m < 1 ? "vừa xong" : m < 60 ? m + " phút trước" : m < 1440 ? Math.round(m / 60) + " giờ trước" : m < 10080 ? Math.round(m / 1440) + " ngày trước" : new Date(at).toLocaleDateString("vi-VN"); };
 function bellOpen(at) {
-  const x = inbox(), row = (n, a, b, un) => `<button class="nt${un ? " un" : ""}" data-v="${esc(n.t.id)}"><span>${a}</span><b>${esc(n.t.ten)}</b><small>${b}</small></button>`;
-  if (!popOpen(at, `<div class="nh"><h2>Thông báo</h2>${window.PMO_NHAC?.ready() ? `<button class="lnk" data-nhac>Cài nhắc việc</button>` : ""}</div>${!st.me ? `<p class="pe">Chọn chức danh ở menu tài khoản để nhận thông báo.</p>` : `<div class="ns">${x.todo.length ? `<p class="pt">Cần làm</p>${x.todo.slice(0, 12).map(n => row(n, `<em class="${n.bad ? "s-qh" : "s-sd"}">${n.k}</em>`, esc(n.s))).join("")}` : ""}${x.news.length ? `<p class="pt">Cập nhật</p>${x.news.map(n => row(n, `${esc(n.by)}${n.tag ? " nhắc đến bạn" : ""}<time>${ago(n.at)}</time>`, esc(n.s), n.at > x.seen)).join("")}` : ""}${!x.todo.length && !x.news.length ? `<p class="pe">Không có gì mới. Việc giao cho bạn, trao đổi và phê duyệt sẽ hiện ở đây.</p>` : ""}</div>`}`, 400)) return;
-  $("pop").onclick = e => { if (e.target.closest("[data-nhac]")) { popClose(); return PMO_NHAC.open(); } const b = e.target.closest("[data-v]"); if (b) { popClose(); openTask(b.dataset.v); } };
+  const x = inbox(), row = (n, a, b, un) => `<button class="nt${un ? " un" : ""}" data-v="${esc(n.t.id)}" data-at="${n.cm ? n.at : ""}"><span>${a}</span><b>${esc(n.t.ten)}</b><small>${b}</small></button>`;
+  if (!popOpen(at, `<div class="nh"><h2>Thông báo</h2>${window.PMO_NHAC?.ready() ? `<button class="lnk" data-nhac>Cài nhắc việc</button>` : ""}</div>${!st.me ? `<p class="pe">Chọn chức danh ở menu tài khoản để nhận thông báo.</p>` : `<div class="ns">${x.todo.length ? `<p class="pt">Cần làm</p>${x.todo.slice(0, 12).map(n => row(n, `<em class="${n.bad ? "s-qh" : "s-sd"}">${n.k}</em>`, esc(n.s))).join("")}` : ""}${x.news.length ? `<p class="pt">Cập nhật</p>${x.news.map(n => row(n, `${esc(n.by)}${n.tag ? " nhắc đến bạn" : n.re ? " trả lời bạn" : ""}<time>${ago(n.at)}</time>`, esc(n.s), n.at > x.seen)).join("")}` : ""}${!x.todo.length && !x.news.length ? `<p class="pe">Không có gì mới. Việc giao cho bạn, trao đổi và phê duyệt sẽ hiện ở đây.</p>` : ""}</div>`}`, 400)) return;
+  $("pop").onclick = e => { if (e.target.closest("[data-nhac]")) { popClose(); return PMO_NHAC.open(); } const b = e.target.closest("[data-v]"); if (b) { popClose(); openTalk(b.dataset.v, +b.dataset.at); } };
   lsSet("pmo.seen", Date.now()); $("nBell").hidden = true;
 }
 
@@ -208,9 +208,9 @@ function popNews() {
   const S = N.filter(n => document.hidden || cur?.id !== n.t.id).reverse(); if (N.length) ding(); // luôn kêu: hệ điều hành có thể đang chặn popup dù máy đã đăng ký
   for (const n of S.slice(-3)) {
     const e = document.createElement("div"); e.className = "npop"; let h = 0;
-    e.innerHTML = `<button class="npb">${ava(n.by)}<span><b>${esc(n.by)}${n.tag ? " nhắc đến bạn" : ""}</b><small>${esc(n.t.ten)}</small><span class="npm">${esc(n.s)}</span></span></button><button class="npx" aria-label="Đóng">${ic("x")}</button>${["off", "deny", "ios"].includes(window.PMO_NHAC?.state()) ? `<button class="lnk npn">Bật thông báo để nhận cả khi không mở app</button>` : ""}`;
+    e.innerHTML = `<button class="npb">${ava(n.by)}<span><b>${esc(n.by)}${n.tag ? " nhắc đến bạn" : n.re ? " trả lời bạn" : ""}</b><small>${esc(n.t.ten)}</small><span class="npm">${esc(n.s)}</span></span></button><button class="npx" aria-label="Đóng">${ic("x")}</button>${["off", "deny", "ios"].includes(window.PMO_NHAC?.state()) ? `<button class="lnk npn">Bật thông báo để nhận cả khi không mở app</button>` : ""}`;
     const bye = () => { clearTimeout(h); document.removeEventListener("visibilitychange", go); e.remove(); }, go = () => { clearTimeout(h); if (!document.hidden) h = setTimeout(bye, 12000); };
-    e.onclick = x => { const b = x.target.closest("button"); if (!b) return; bye(); if (b.classList.contains("npn")) PMO_NHAC.open(); else if (b.classList.contains("npb")) leave(() => openTask(n.t.id)); };
+    e.onclick = x => { const b = x.target.closest("button"); if (!b) return; bye(); if (b.classList.contains("npn")) PMO_NHAC.open(); else if (b.classList.contains("npb")) openTalk(n.t.id, n.cm && n.at); };
     document.addEventListener("visibilitychange", go); go(); // đang ở cửa sổ khác thì popup chờ tới khi quay lại
     $("npops").append(e); while ($("npops").children.length > 3) $("npops").firstChild.remove();
   }
@@ -294,7 +294,7 @@ function render() {
   $("fbx").innerHTML = tools(); if (st.view === "cong-viec" && !small.matches) $("subn").insertAdjacentHTML("beforeend", viewBtns()); document.body.dataset.pg = st.view; bulkBar();
   const nb = inbox().unread; $("nBell").hidden = !nb; $("nBell").textContent = nb > 9 ? "9+" : nb; $("bNew").hidden = !can("create");
   for (const [k, x, y] of ks) { const e = document.querySelector(`[data-ks="${k}"]`); if (e) { e.scrollLeft = x; e.scrollTop = y; } }
-  if ($("gw") && !ks.some(x => x[0] === "gt")) gNow(); if (cur?.id && $("pa") && document.activeElement?.id !== "cmI") drawAct();
+  if ($("gw") && !ks.some(x => x[0] === "gt")) gNow(); if (cur?.id && $("pa")) drawAct(document.activeElement?.id === "cmI");
   if ($("axs")) { $("axs").dataset.tab = cfgTab; ACCESS.settings($("axs"), cfgTab, { sb: SB, app: "pmo", table: "members", me: ME.email, role: ME.role, perms: PERMS, outlets: CFG.outlets.map(o => o.ten), toast, fields: [{ k: "chuc_danh", label: "Chức danh", options: () => [...new Set([...CFG.duyets, ...CFG.pics.map(o => o.ten)])] }, { k: "bo_phan", label: "Bộ phận", empty: "Tất cả", options: () => CFG.bps.map(b => b.ten) }] }); }
   if (fid && $(fid)) { $(fid).focus(); try { $(fid).setSelectionRange(sel, sel); } catch (e) {} }
 }
@@ -1030,19 +1030,43 @@ function depAdd(el) {
 /* Cột bên: trao đổi và nhật ký */
 // Chỉ có quyền xem vẫn trả lời được khi liên quan tới việc (cùng điều kiện với hàm pmo_cm_add trong DB)
 const talkOk = t => { const c = ME?.cd; return canEditT(t) || !!c && (t.pic === c || t.duyet === c || (t.cm || []).some(x => x.by === c || x.msg.includes("@" + c))); };
-function drawAct() {
-  const pa = $("pa"), t = TASKS.get(cur?.id); if (!pa || !t) return;
-  const ed = talkOk(t), tab = st.actTab || "cm", cm = t.cm || [], lg = t.log || [], keep = $("cmI")?.value || "", foc = document.activeElement?.id === "cmI";
-  pa.innerHTML = `<div class="tabs2"><button data-actt="cm" aria-pressed="${tab === "cm"}">Trao đổi${cm.length ? " " + cm.length : ""}</button><button data-actt="lg" aria-pressed="${tab === "lg"}">Nhật ký</button></div>${tab === "cm" ? `<div class="cms">${cm.map(c => `<div class="cm">${ava(c.by)}<div><b>${esc(c.by)}</b><time>${ago(c.at)}</time><p>${cmHtml(c.msg)}</p></div></div>`).join("") || `<p class="muted small">Chưa có trao đổi. Hỏi, trả lời và cập nhật tình hình ngay tại đây để ai cũng thấy.</p>`}</div>${ed ? `<div class="cmf"><textarea id="cmI" rows="2" maxlength="1500" placeholder="Viết trao đổi, gõ @ để nhắc người" aria-label="Viết trao đổi">${esc(keep)}</textarea><button class="pri" data-act="cmSend">Gửi</button></div>` : `<p class="muted small">Bạn đang xem trao đổi. Khi có người nhắc tên bạn, bạn trả lời được ở đây.</p>`}` : `<div class="cms">${[...lg].reverse().map(l => `<div class="log"><b>${esc(l.by || "")}</b><time>${new Date(l.at).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time><p>${esc(l.msg)}</p></div>`).join("") || `<p class="muted small">Chưa có thay đổi nào.</p>`}</div>`}`;
-  if (tab === "cm") { const b = pa.querySelector(".cms"); b.scrollTop = b.scrollHeight; } if (foc) $("cmI")?.focus();
+// Trao đổi theo nhóm: tin gốc, bên dưới là các câu trả lời (re = at của tin gốc). Tin gốc đã mất thì câu trả lời đứng riêng
+function cmGroups(cm) {
+  const R = new Map(); for (const c of cm) if (!c.re || !cm.some(x => x.at === c.re && !x.re)) R.set(c, []);
+  const by = new Map([...R.keys()].map(c => [c.at, c])); for (const c of cm) if (!R.has(c)) R.get(by.get(c.re)).push(c); return [...R];
 }
+function cmList(t, ed) {
+  const open = cur.cmOpen ||= new Set(), one = (c, cls) => `<div class="cm${cls}" data-cm="${c.at}">${ava(c.by)}<div><b>${esc(c.by)}</b><time>${ago(c.at)}</time><p>${cmHtml(c.msg)}</p></div></div>`;
+  return cmGroups(t.cm || []).map(([c, L]) => {
+    const hide = L.length > 3 && !open.has(c.at) ? L.length - 2 : 0;
+    return `<div class="cmg${cur.re === c.at ? " on" : ""}">${one(c, "")}${L.length || ed ? `<div class="cmr">${hide ? `<button class="lnk" data-act="cmMore" data-at="${c.at}">Xem ${hide} trả lời trước</button>` : ""}${L.slice(hide).map(x => one(x, " sm")).join("")}${ed ? `<button class="lnk" data-act="cmRe" data-at="${c.at}">Trả lời</button>` : ""}</div>` : ""}</div>`;
+  }).join("") || `<p class="muted small">Chưa có trao đổi. Hỏi, trả lời và cập nhật tình hình ngay tại đây để ai cũng thấy.</p>`;
+}
+const cmBar = t => { const c = cur.re && (t.cm || []).find(x => x.at === cur.re); return c ? `<div class="cmq"><span>Trả lời <b>${esc(c.by)}</b>: ${esc(c.msg)}</span><button data-act="cmReX" aria-label="Bỏ trả lời, viết tin mới">${ic("x")}</button></div>` : ""; };
+// soft: đang gõ thì chỉ vẽ lại danh sách, không đụng vào ô nhập
+function drawAct(soft) {
+  const pa = $("pa"), t = TASKS.get(cur?.id); if (!pa || !t) return;
+  const ed = talkOk(t), tab = st.actTab || "cm", cm = t.cm || [], lg = t.log || [], keep = $("cmI")?.value || "", old = pa.querySelector(".cms.tk"), top = old?.scrollTop, end = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 40, nm = "Trao đổi" + (cm.length ? " " + cm.length : "");
+  if (soft === true && old && $("cmI") && ed) { old.innerHTML = cmList(t, ed); $("cmB").innerHTML = cmBar(t); pa.querySelector('[data-actt="cm"]').textContent = nm; }
+  else pa.innerHTML = `<div class="tabs2"><button data-actt="cm" aria-pressed="${tab === "cm"}">${nm}</button><button data-actt="lg" aria-pressed="${tab === "lg"}">Nhật ký</button></div>${tab === "cm" ? `<div class="cms tk">${cmList(t, ed)}</div>${ed ? `<div class="cmf"><div id="cmB">${cmBar(t)}</div><textarea id="cmI" rows="2" maxlength="1500" placeholder="${cur.re ? "Viết câu trả lời, gõ @ để nhắc người" : "Viết tin mới, gõ @ để nhắc người"}" aria-label="Viết trao đổi">${esc(keep)}</textarea><button class="pri" data-act="cmSend">Gửi</button></div>` : `<p class="muted small">Bạn đang xem trao đổi. Khi có người nhắc tên bạn, bạn trả lời được ở đây.</p>`}` : `<div class="cms">${[...lg].reverse().map(l => `<div class="log"><b>${esc(l.by || "")}</b><time>${new Date(l.at).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time><p>${esc(l.msg)}</p></div>`).join("") || `<p class="muted small">Chưa có thay đổi nào.</p>`}</div>`}`;
+  const b = pa.querySelector(".cms.tk"); if (!b) return;
+  if (old && !end) b.scrollTop = top; else cmShow(cm.reduce((m, c) => Math.max(m, c.at), 0)); // mở việc thì tới tin mới nhất, kể cả khi nó nằm trong nhóm cũ
+}
+function cmShow(at, jump) {
+  const b = document.querySelector("#pa .cms.tk"), e = b?.querySelector(`[data-cm="${at}"]`); if (!e) return;
+  if (b.scrollHeight > b.clientHeight + 1) b.scrollTop += e.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom + 48; else if (jump) e.scrollIntoView({ block: "center" });
+  if (jump) { e.classList.add("hit"); setTimeout(() => e.classList.remove("hit"), 2200); }
+}
+function openTalk(id, at) { leave(() => { openTask(id); if (at && (TASKS.get(id)?.cm || []).some(c => c.at === at)) { st.actTab = "cm"; drawAct(); cmShow(at, true); } }); }
+function cmReply(at) { cur.re = at; const v = $("cmI").value; drawAct(); const i = $("cmI"); i.value = v; i.focus(); if (at) cmShow(at); }
 async function cmSend() {
-  const i = $("cmI"), msg = i.value.trim(), id = cur.id; if (!msg) return i.focus(); if (!st.me) return toast("Chọn chức danh ở menu tài khoản trước khi trao đổi.");
+  const i = $("cmI"), msg = i.value.trim(), id = cur.id, re = cur.re; if (!msg) return i.focus(); if (!st.me) return toast("Chọn chức danh ở menu tài khoản trước khi trao đổi.");
   const b = document.querySelector('[data-act="cmSend"]'); b.disabled = true;
   let n = 0; const t = TASKS.get(id);
-  if (t && !canEditT(t)) { const { data, error } = await SB.rpc("pmo_cm_add", { p_id: id, p_msg: msg }); if (error) { console.warn(error); toast(/fetch|network/i.test(error.message) ? "Mất kết nối mạng, chưa gửi được." : error.message); } else { n = 1; TASKS.set(id, { ...TASKS.get(id), cm: data }); renderSoon(); } }
-  else n = await quick([id], v => { v.cm = [...(v.cm || []), { at: Date.now(), by: st.me, msg }].slice(-200); }, { quiet: true, nolog: true });
-  if (n && $("cmI")) $("cmI").value = ""; if (cur?.id === id) drawAct(); $("cmI")?.focus();
+  if (t && !canEditT(t)) { const { data, error } = await SB.rpc("pmo_cm_add", { p_id: id, p_msg: msg, ...(re ? { p_re: re } : {}) }); if (error) { console.warn(error); toast(/fetch|network/i.test(error.message) ? "Mất kết nối mạng, chưa gửi được." : error.message); } else { n = 1; TASKS.set(id, { ...TASKS.get(id), cm: data }); renderSoon(); } }
+  else n = await quick([id], v => { v.cm = [...(v.cm || []), { at: Date.now(), by: st.me, msg, ...(re && (v.cm || []).some(x => x.at === re) ? { re } : {}) }].slice(-200); }, { quiet: true, nolog: true });
+  if (cur?.id !== id) return; if (n) { cur.re = null; if ($("cmI")) $("cmI").value = ""; }
+  drawAct(); if (n) cmShow((TASKS.get(id).cm || []).at(-1)?.at); $("cmI")?.focus();
 }
 function atPop(i) {
   const pos = i.selectionStart, L = [...new Set([...pics(), ...CFG.duyets])];
@@ -1241,7 +1265,7 @@ document.addEventListener("click", async e => {
   if (a === "pjBase") return pjBase();
   if (a === "pjBack") return go("du-an", { pj: "" });
   if (a === "gNow") return gNow();
-  if (a === "cmSend") return cmSend();
+  if (a === "cmSend") return cmSend(); if (a === "cmRe") return cmReply(+el.dataset.at); if (a === "cmReX") return cmReply(null); if (a === "cmMore") { cur.cmOpen.add(+el.dataset.at); const b = document.querySelector(".cms.tk"), y = b.scrollTop; drawAct(true); b.isConnected ? b.scrollTop = y : 0; return; }
   if (a === "depAdd") return depAdd(el);
   if (a === "close") closeDrawer();
   else if (a === "clearF") { Object.assign(st, { nam: "", thang: "", outlet: "", bp: "" }); save(); render(); }
