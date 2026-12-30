@@ -197,6 +197,7 @@ function bellOpen(at) {
 let popKeys = null, actx = null; const popKey = n => n.t.id + "|" + n.at + "|" + n.by;
 addEventListener("pointerdown", () => { try { actx ||= new AudioContext(); if (actx.state === "suspended") actx.resume(); } catch (e) {} }); // trình duyệt chỉ cho phát tiếng sau khi người dùng đã bấm vào trang
 function ding() {
+  try { actx ||= new AudioContext(); } catch (e) {} // app cài từ Chrome được phát tiếng ngay, không cần bấm trước
   if (actx?.state !== "running") return;
   [[880, 0], [1175, .14]].forEach(([f, d]) => { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + d; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .45); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + .5); });
 }
@@ -204,7 +205,7 @@ function popNews() {
   if (!loaded || !st.me) return; const L = inbox().news;
   if (popKeys?.me !== st.me) { popKeys = new Set(L.map(popKey)); popKeys.me = st.me; return; } // lần đầu mở app: tin cũ chỉ nằm ở chuông
   const N = L.filter(n => !popKeys.has(popKey(n)) && n.at > Date.now() - 6e5); N.forEach(n => popKeys.add(popKey(n)));
-  const on = window.PMO_NHAC?.state() === "on", S = N.filter(n => document.hidden || cur?.id !== n.t.id).reverse(); if (N.length && !on) ding();
+  const S = N.filter(n => document.hidden || cur?.id !== n.t.id).reverse(); if (N.length) ding(); // luôn kêu: hệ điều hành có thể đang chặn popup dù máy đã đăng ký
   for (const n of S.slice(-3)) {
     const e = document.createElement("div"); e.className = "npop"; let h = 0;
     e.innerHTML = `<button class="npb">${ava(n.by)}<span><b>${esc(n.by)}${n.tag ? " nhắc đến bạn" : ""}</b><small>${esc(n.t.ten)}</small><span class="npm">${esc(n.s)}</span></span></button><button class="npx" aria-label="Đóng">${ic("x")}</button>${["off", "deny", "ios"].includes(window.PMO_NHAC?.state()) ? `<button class="lnk npn">Bật thông báo để nhận cả khi không mở app</button>` : ""}`;
