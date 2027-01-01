@@ -25,6 +25,8 @@ const ocol = name => (CFG.outlets.find(o => o.ten === name) || {}).mau || "#888"
 const ochip = name => `<span class="chip"><i style="background:${esc(ocol(name))}"></i>${esc(name)}</span>`;
 const plain = s => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 const st = Object.assign({ view: "tong-quan", nam: "", thang: "", outlet: "", bp: "", q: "", cv: "all", cvSys: "", cvUu: "", mode: "bang", day: null, hqLoai: "thang", hqNam: null, hqSo: null, pj: "", pjH: "", lim: 300 }, JSON.parse(lsGet("pmo.st") || "{}"));
+const CHUNG = "Toàn hệ thống"; // outlet của việc chung. Trong bộ lọc ghi "Chỉ việc chung" vì dễ hiểu nhầm là xem tất cả
+if (st.outlet === CHUNG) st.outlet = ""; // không giữ lại giữa các lần mở, kẻo việc của outlet bị ẩn mà không biết
 st.me = lsGet("pmo.me") || "";
 st.pj = ""; if (st.cv !== "loi") st.cv = "all"; // bản cũ có thẻ Việc của tôi, Tôi phê duyệt trong trang này
 let D0 = P.d0Of(CFG);
@@ -222,7 +224,7 @@ function opts(list, val, first) { return (first != null ? `<option value="">${es
 function fillBar() {
   $("fNam").innerHTML = opts(years(), st.nam, "Toàn kỳ");
   $("fThang").innerHTML = opts([...Array(12)].map((_, i) => ({ v: i + 1, l: "Tháng " + String(i + 1).padStart(2, "0") })), st.thang, "Cả năm");
-  $("fOutlet").innerHTML = opts(CFG.outlets.map(o => o.ten), st.outlet, "Mọi outlet");
+  $("fOutlet").innerHTML = opts(CFG.outlets.map(o => ({ v: o.ten, l: o.ten === CHUNG ? "Chỉ việc chung" : o.ten })), st.outlet, "Mọi outlet");
   $("fBp").innerHTML = opts(CFG.bps.map(b => b.ten), st.bp, "Mọi bộ phận");
   const names = [...new Set([...CFG.duyets, ...CFG.pics.map(p => p.ten)])];
   $("meSel").innerHTML = opts(names, st.me, "Chọn chức danh");
@@ -390,10 +392,10 @@ function vDA() {
   const xong = x => x.h.k === "xong", run = L.filter(x => !xong(x)), fin = L.filter(xong).sort((a, b) => pjQ(b) - pjQ(a)), n = k => L.filter(x => x.h.k === k).length, S = st.pjS || "", H = S === "xong" ? "" : st.pjH;
   const G = [["Đang triển khai", S === "xong" ? [] : run.filter(x => !H || x.h.k === H)], ["Đã xong", S === "run" || H ? [] : fin]].filter(g => g[1].length);
   const s1 = (k, l, c) => `<button data-pjs="${k}" aria-pressed="${S === k}">${l} <b>${c}</b></button>`, f = (k, l) => n(k) || H === k ? `<button data-pjh="${k}" aria-pressed="${H === k}"><i class="h-${k}"></i>${l}<b>${n(k)}</b></button>` : "";
-  const loc = st.outlet || st.bp || qn || H;
+  const loc = st.outlet || st.bp || qn || H, hid = P.projects(all()).length - L.length;
   return `<div class="row"><h1>Dự án</h1><span class="sp"></span>${can("create") && !ME?.bp ? `<button data-act="mau">Tạo từ mẫu</button>` : ""}${can("create") ? `<button class="pri" data-act="newPj">${ic("plus")}Thêm dự án</button>` : ""}</div><p class="sub">${n("do") ? `<b class="s-qh">${n("do")} dự án, hạng mục có nguy cơ</b>, ` : ""}${run.length} đang triển khai, ${fin.length} đã xong</p>
   <div class="hf"><div class="tabs2" role="group" aria-label="Lọc theo tình trạng dự án">${s1("", "Tất cả", L.length)}${s1("run", "Đang triển khai", run.length)}${s1("xong", "Đã xong", fin.length)}</div><input id="pjQ" type="search" aria-label="Tìm dự án" placeholder="Tìm dự án theo tên, mã" value="${esc(st.pjQ || "")}">${S === "xong" ? "" : f("do", "Nguy cơ") + f("va", "Cần chú ý") + f("xa", "Đúng tiến độ")}</div>
-  ${G.length ? G.map(([l, x]) => `<section class="blk"><h2>${l}<small>${x.length}</small></h2>${pjTable(x)}</section>`).join("") : `<div class="card empty">${loc ? `Không có dự án nào khớp bộ lọc. <button class="lnk" data-act="clearPj">Bỏ bộ lọc</button>` : S === "xong" ? "Chưa có dự án nào xong." : S === "run" ? "Không có dự án nào đang triển khai." : "Chưa có dự án nào."}</div>`}
+  ${G.length ? G.map(([l, x]) => `<section class="blk"><h2>${l}<small>${x.length}</small></h2>${pjTable(x)}</section>`).join("") : `<div class="card empty">${loc ? `Không có dự án nào khớp bộ lọc${hid ? `, ${hid} dự án khác đang bị ẩn` : ""}. <button class="lnk" data-act="clearPj">Xem tất cả dự án</button>` : S === "xong" ? "Chưa có dự án nào xong." : S === "run" ? "Không có dự án nào đang triển khai." : "Chưa có dự án nào."}</div>`}
   <p class="note">Nguy cơ là có việc P1 đang trễ, cần chú ý là có việc khác trễ hoặc chờ duyệt. Tiến độ là số người phụ trách tự nhập ở dự án. Ngân sách lấy ở dự án, nếu dự án chưa ghi thì cộng từ việc con.</p>`;
 }
 function vPj(x) {
@@ -1246,7 +1248,7 @@ document.addEventListener("click", async e => {
   if (ds.go) return go(ds.go, ds.go === "du-an" ? { pj: "" } : null);
   if (ds.who) { gsClose(); return go("cong-viec", { q: "", cvPic: ds.who, cv: "all", cvSys: "", cvUu: "" }); }
   if (ds.pj) { e.preventDefault(); if (cur) closeDrawer(true); return go("du-an", { pj: ds.pj, pjH: "" }); }
-  if (ds.pjs != null) { st.pjS = ds.pjs; if (ds.pjs === "xong") st.pjH = ""; if (st.view !== "du-an" || st.pj) { e.preventDefault(); return go("du-an", { pj: "", pjH: "", pjQ: "" }); } return render(); }
+  if (ds.pjs != null) { st.pjS = ds.pjs; if (ds.pjs === "xong") st.pjH = ""; const sd = el.closest("#sidePj") ? { outlet: "", bp: "", pjH: "", pjQ: "" } : {}; if (st.view !== "du-an" || st.pj) { e.preventDefault(); return go("du-an", { pj: "", pjH: "", pjQ: "", ...sd }); } e.preventDefault(); Object.assign(st, sd); save(); return render(); }
   if (ds.pjh) { st.pjH = st.pjH === ds.pjh ? "" : ds.pjh; save(); return render(); }
   if (ds.oh) return go("cong-viec", { outlet: ds.oh, cv: "all", cvSys: ds.s || "", cvUu: "", cvPic: "", q: "", mode: "bang" });
   if (ds.kpi != null) return go("cong-viec", { cv: "all", cvSys: ds.kpi, cvUu: "", cvPic: "", q: "", mode: "bang" });
@@ -1272,7 +1274,7 @@ document.addEventListener("click", async e => {
   if (a === "cmSend") return cmSend(); if (a === "cmRe") return cmReply(+el.dataset.at); if (a === "cmReX") return cmReply(null); if (a === "cmMore") { cur.cmOpen.add(+el.dataset.at); const b = document.querySelector(".cms.tk"), y = b.scrollTop; drawAct(true); b.isConnected ? b.scrollTop = y : 0; return; }
   if (a === "depAdd") return depAdd(el);
   if (a === "close") closeDrawer();
-  else if (a === "clearPj") { Object.assign(st, { outlet: "", bp: "", pjQ: "", pjH: "" }); save(); render(); }
+  else if (a === "clearPj") { Object.assign(st, { outlet: "", bp: "", pjQ: "", pjH: "", pjS: "" }); save(); render(); }
   else if (a === "clearF") { Object.assign(st, { nam: "", thang: "", outlet: "", bp: "" }); save(); render(); }
   else if (a === "new") openTask(null, st.view === "du-an" && st.pj && TASKS.has(st.pj) ? (({ id, outlet, bp, nhom }) => ({ parent: id, outlet, bp, nhom }))(TASKS.get(st.pj)) : null);
   else if (a === "newPj") openTask(null, { cap: "Dự án" });
