@@ -4,7 +4,7 @@ Minisite quản lý dự án kiểu PMO, thay cho file Excel "PMO Dashboard 2027
 
 ## Màn hình
 - **Tổng quan**: số liệu chính, đường tiến độ kế hoạch so với thực tế, việc cần chú ý, phân bổ theo outlet và bộ phận.
-- **Dự án**: danh sách dự án kèm sức khoẻ; mỗi dự án có trang riêng (việc con, Gantt, ngân sách, trao đổi), "Chốt kế hoạch gốc", nhân bản, tạo từ mẫu (`templates.js`).
+- **Dự án**: danh sách dự án kèm sức khoẻ, mở ra thấy đủ cả đang triển khai và đã xong, lọc theo tình trạng, tìm theo tên; mỗi dự án có trang riêng (việc con, Gantt, ngân sách, trao đổi), "Chốt kế hoạch gốc", nhân bản, tạo từ mẫu (`templates.js`).
 - **Công việc**, năm cách xem:
   - *Bảng*: sửa ngay trên ô, có hoàn tác; nhóm, sắp xếp, chọn cột, góc nhìn lưu sẵn, thêm nhanh, sửa nhiều việc cùng lúc.
   - *Kanban*: kéo thả để đổi trạng thái. *Lịch*: theo tháng.

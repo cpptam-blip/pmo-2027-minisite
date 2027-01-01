@@ -242,7 +242,7 @@ $("meSel").addEventListener("change", e => { st.me = e.target.value; lsSet("pmo.
 $("fTog").addEventListener("click", e => e.target.setAttribute("aria-expanded", $("fbar").classList.toggle("show")));
 document.addEventListener("click", e => { if (!e.target.closest("#acc") || e.target.closest("#acc a")) $("acc").open = false; if (!e.target.closest("#gsBox")) gsClose(); });
 document.addEventListener("toggle", e => { if (e.target.id === "dsB") st.det = e.target.open; }, true);
-function save() { const { day, pick, rpAt, taiO, pj, ...rest } = st; lsSet("pmo.st", JSON.stringify(rest)); window.claude?.hot?.snapshot?.(() => ({ st })); }
+function save() { const { day, pick, rpAt, taiO, pj, pjS, pjH, pjQ, ...rest } = st; /* bộ lọc dự án không lưu lại, để lần sau mở luôn thấy đủ */  lsSet("pmo.st", JSON.stringify(rest)); window.claude?.hot?.snapshot?.(() => ({ st })); }
 
 const VIEWS = ["tong-quan", "du-an", "cong-viec", "thang", "gantt", "khoi-luong", "cua-toi", "phe-duyet", "bao-cao", "hieu-qua", "danh-muc"];
 /* Mục chính có trang con; địa chỉ cũ (#thang, #gantt, #phe-duyet, #hieu-qua) vẫn mở đúng trang */
@@ -265,8 +265,8 @@ function go(v, patch) { Object.assign(st, patch || {}); if (location.hash.slice(
 
 /* Thanh bên: dự án đang chạy và góc nhìn đã lưu */
 function sideDraw() {
-  const L = loaded ? P.projects(all()).filter(x => x.h.k !== "xong") : [], pjs = L.filter(x => x.r.t.cap === "Dự án").concat(L.filter(x => x.r.t.cap !== "Dự án")).slice(0, 9), V = views();
-  $("sidePj").innerHTML = (pjs.length ? `<h2>Dự án</h2>${pjs.map(x => `<a href="#du-an" data-pj="${esc(x.r.t.id)}" title="${esc(x.r.t.ten + ": " + x.h.l)}"${st.view === "du-an" && st.pj === x.r.t.id ? ' class="on"' : ""}><i class="h-${x.h.k}"></i><span>${esc(x.r.t.ten)}</span></a>`).join("")}` : "") + (V.length ? `<h2>Góc nhìn đã lưu</h2>${V.map((v, i) => `<a href="#cong-viec" data-view="${i}">${ic("save")}<span>${esc(v.n)}</span></a>`).join("")}` : "");
+  const A = loaded ? P.projects(all()) : [], L = A.filter(x => x.h.k !== "xong"), fin = A.length - L.length, pjs = L.filter(x => x.r.t.cap === "Dự án").concat(L.filter(x => x.r.t.cap !== "Dự án")).slice(0, 9), V = views();
+  $("sidePj").innerHTML = (pjs.length || fin ? `<h2>Dự án</h2>${pjs.map(x => `<a href="#du-an" data-pj="${esc(x.r.t.id)}" title="${esc(x.r.t.ten + ": " + x.h.l)}"${st.view === "du-an" && st.pj === x.r.t.id ? ' class="on"' : ""}><i class="h-${x.h.k}"></i><span>${esc(x.r.t.ten)}</span></a>`).join("")}${fin ? `<a href="#du-an" data-pjs="xong">${ic("check")}<span>Đã xong (${fin})</span></a>` : ""}` : "") + (V.length ? `<h2>Góc nhìn đã lưu</h2>${V.map((v, i) => `<a href="#cong-viec" data-view="${i}">${ic("save")}<span>${esc(v.n)}</span></a>`).join("")}` : "");
 }
 let rsH = 0; const renderSoon = () => { cancelAnimationFrame(rsH); rsH = requestAnimationFrame(() => { if (!drag) render(); }); };
 function render() {
@@ -355,7 +355,7 @@ function vTong() {
   const od = live.filter(r => r.d.sys === "Quá hạn").sort((a, b) => b.d.tre - a.d.tre), done = live.filter(r => r.d.sys.startsWith("Hoàn thành")), dh = done.filter(r => r.d.sys === "Hoàn thành đúng hạn").length;
   const pend = live.filter(P.waiting).sort((a, b) => (b.t.duyet === st.me) - (a.t.duyet === st.me) || a.t.uu.localeCompare(b.t.uu)), p1 = od.filter(r => r.t.uu === "P1").length, base = done.length + od.length;
   const head = !live.length ? "Chưa có việc trong bộ lọc này" : od.length || pend.length ? [od.length && `<b class="s-qh">${od.length} việc quá hạn</b>`, pend.length && `${pend.length} việc chờ quyết định`].filter(Boolean).join(", ") : `Không có việc quá hạn, ${done.length}/${live.length} việc đã xong`;
-  const ids = new Set(rs.map(r => r.t.id)), pj = P.projects(A).filter(x => x.h.k !== "xong" && [x.r, ...x.kids].some(r => ids.has(r.t.id)));
+  const ids = new Set(rs.map(r => r.t.id)), pj0 = P.projects(A).filter(x => [x.r, ...x.kids].some(r => ids.has(r.t.id))), pj = pj0.filter(x => x.h.k !== "xong"), pjX = pj0.length - pj.length;
   const ot = CFG.outlets.map(o => { const x = live.filter(r => r.t.outlet === o.ten); return { n: o.ten, x, h: P.health(x) }; }).filter(o => o.h);
   const ms = live.filter(r => r.d.Q == null && r.t.cap !== "Đầu việc" && r.d.O >= D0 && r.d.O <= D0 + 30).sort((a, b) => a.d.O - b.d.O);
   const mx = Math.max(1, +CFG.p.tai || 4), ld = P.load(rs, D0, 1).rows.filter(r => r.n).slice(0, 6), g = { ht: 0, dx: 0, qh: 0, ct: 0, huy: 0 }; live.forEach(r => g[P.grp(r.d.sys)]++);
@@ -366,7 +366,7 @@ function vTong() {
   <section class="card"><h2>Tình trạng công việc<small>${live.length} việc</small></h2>${live.length ? stack(g, true) : ""}<ul class="leg">${["qh", "dx", "ct", "ht"].map(k => `<li><button data-kpi="${k}"><i style="background:${SC[k]}"></i>${SYS[k]}<b>${g[k]}</b><span>${live.length ? pc(g[k] / live.length) : "–"}</span></button></li>`).join("")}${chan ? `<li><button data-kpi="chan">${ic("link")}Đang chờ việc khác xong<b>${chan}</b><span></span></button></li>` : ""}</ul></section></div>
   <div class="g2">${box("Sức khoẻ theo outlet", "", ot.map(o => `<li class="ln1"><div class="t"><button class="o" data-oh="${esc(o.n)}" data-s="${/trễ,/.test(o.h.why) ? "qh" : ""}">${ochip(o.n)}</button><span>${o.h.why}</span></div>${hl(o.h)}</li>`), "Chưa có việc trong bộ lọc này.")}
   ${box("Cần quyết định", pend.length ? pend.length + " việc" : "", pend.slice(0, 5).map(r => li(r, `${esc(aprWhat(r.t))}, người duyệt: ${esc(r.t.duyet || "chưa chọn")}`, "", aprBtns(r.t))), "Không có việc nào chờ duyệt.", pend.length > 5 ? `<button class="lnk" data-go="phe-duyet">Xem cả ${pend.length} việc</button>` : "")}</div>
-  <section class="blk"><h2>Dự án trọng điểm<small>${pj.length} dự án, hạng mục đang chạy</small></h2>${pj.length ? pjTable(pj.slice(0, 6)) + (pj.length > 6 ? `<button class="lnk" data-go="du-an">Xem cả ${pj.length} dự án</button>` : "") : `<div class="card empty">Chưa có dự án nào đang chạy trong bộ lọc này.</div>`}</section>
+  <section class="blk"><h2>Dự án trọng điểm<small>${pj.length} dự án, hạng mục đang chạy</small></h2>${pj.length ? pjTable(pj.slice(0, 6)) + (pj.length > 6 ? `<button class="lnk" data-go="du-an">Xem cả ${pj.length} dự án</button>` : "") : `<div class="card empty">Chưa có dự án nào đang chạy trong bộ lọc này.</div>`}${pjX ? `<button class="lnk" data-pjs="xong">Xem ${pjX} dự án đã xong</button>` : ""}</section>
   <div class="g3">${box("Việc trễ lâu nhất", "", od.slice(0, 5).map(r => li(r, `${esc(r.t.outlet)}, ${esc(r.t.pic || "chưa giao")}`, `<b class="r s-qh">${r.d.tre} ngày</b>`)), "Không có việc nào quá hạn.", od.length > 5 ? `<button class="lnk" data-kpi="qh">Xem cả ${od.length} việc trễ</button>` : "")}
   ${box("Mốc 30 ngày tới", "", ms.slice(0, 5).map(r => li(r, `${esc(r.t.outlet)}, ${daysTo(r.d.O).toLowerCase()}`, `<b class="r">${fDn(r.d.O).slice(0, 5)}</b>`)), "Không có mốc nào trong 30 ngày tới.")}
   <section class="card"><h2>Khối lượng tuần này</h2>${ld.length ? `<div class="wl">${ld.map(r => { const n = r.cells[0].length; return `<button data-taig="${esc(r.n)}">${who(r.n)}<span class="mb"><i class="${n > mx ? "bad" : ""}" style="width:${Math.min(100, n / mx * 100)}%"></i></span><b class="${n > mx ? "s-qh" : ""}">${n}</b></button>`; }).join("")}</div><button class="lnk" data-go="khoi-luong">Xem 8 tuần tới</button>` : `<p class="muted">Chưa có việc nào giao cho người cụ thể.</p>`}</section></div>
@@ -375,22 +375,25 @@ function vTong() {
 
 /* ---------- DỰ ÁN ---------- */
 const pjFind = id => P.projects(all()).find(x => x.r.t.id === id);
+/* Ngày xong của dự án: ngày xong muộn nhất trong dự án và việc con */
+const pjQ = x => Math.max(0, x.r.d.Q ?? 0, ...x.kids.map(k => k.d.Q ?? 0));
 /* Lệch so với kế hoạch gốc, tính theo ngày xong muộn nhất */
 function slip(x) { const b = P.dn(x.r.t.bl?.dl); return b == null ? null : Math.max(x.r.d.O ?? 0, ...x.kids.map(k => k.d.Q ?? k.d.O ?? 0)) - b; }
 const slipTxt = n => n == null ? "" : n > 0 ? `<b class="s-qh">Chậm ${n} ngày</b>` : n < 0 ? `<b class="s-ht">Sớm ${-n} ngày</b>` : "Đúng kế hoạch gốc";
 function pjTable(L) {
-  return `<div class="tbw" data-ks="pj"><table class="tb pjt" style="min-width:980px"><colgroup><col><col style="width:148px"><col style="width:190px"><col style="width:190px"><col style="width:150px"><col style="width:150px"></colgroup><thead><tr><th class="tn">Dự án</th><th>Sức khoẻ</th><th>Phụ trách</th><th>Tiến độ</th><th>Ngân sách</th><th>Hạn</th></tr></thead><tbody>${L.map(x => { const { r, h } = x, t = r.t, pct = Math.round(r.d.tienHL * 100), use = x.plan ? x.spent / x.plan : null, sl = slip(x); return `<tr class="tr"><td class="tn" style="--g:${esc(ocol(t.outlet))}"><div class="pn1"><button class="nm1" data-pj="${esc(t.id)}">${esc(t.ten)}</button><small>${ochip(t.outlet)}${esc(t.cap)}</small></div></td><td><span title="${esc(h.why)}">${hl(h)}</span></td><td>${cell(r, "pic")}</td><td><div class="pg2"><span class="mb"><i class="${h.k === "do" ? "bad" : ""}" style="width:${pct}%"></i></span><span class="num">${pct}%</span><small>${x.kids.length ? `${x.done}/${x.kids.length} việc con xong` : "Chưa có việc con"}</small></div></td><td><div class="two1">${x.plan ? `<span class="num">${money(x.plan)}</span><small${use > 1 ? ' class="s-qh"' : ""}>đã chi ${x.spent ? pc(use) : "0%"}</small>` : x.spent ? `<span class="num">${money(x.spent)}</span><small>chưa có kế hoạch chi</small>` : `<small>Chưa có</small>`}</div></td><td><div class="two1"><span class="num">${fDn(r.d.O) || "–"}</span><small>${sl != null ? slipTxt(sl) : r.d.O == null ? "" : r.d.Q != null ? "đã xong" : r.d.O < D0 ? `<b class="s-qh">trễ ${D0 - r.d.O} ngày</b>` : daysTo(r.d.O).toLowerCase()}</small></div></td></tr>`; }).join("")}</tbody></table></div>`;
+  return `<div class="tbw" data-ks="pj"><table class="tb pjt" style="min-width:980px"><colgroup><col><col style="width:132px"><col style="width:168px"><col style="width:168px"><col style="width:118px"><col style="width:132px"></colgroup><thead><tr><th class="tn">Dự án</th><th>Sức khoẻ</th><th>Phụ trách</th><th>Tiến độ</th><th>Ngân sách</th><th>Hạn</th></tr></thead><tbody>${L.map(x => { const { r, h } = x, t = r.t, pct = Math.round(r.d.tienHL * 100), use = x.plan ? x.spent / x.plan : null, sl = slip(x); return `<tr class="tr"><td class="tn" style="--g:${esc(ocol(t.outlet))}"><div class="pn1"><button class="nm1" data-pj="${esc(t.id)}">${esc(t.ten)}</button><small>${ochip(t.outlet)}${esc(t.cap)}</small></div></td><td><span title="${esc(h.why)}">${hl(h)}</span></td><td>${cell(r, "pic")}</td><td><div class="pg2"><span class="mb"><i class="${h.k === "do" ? "bad" : ""}" style="width:${pct}%"></i></span><span class="num">${pct}%</span><small>${x.kids.length ? `${x.done}/${x.kids.length} việc con xong` : "Chưa có việc con"}</small></div></td><td><div class="two1">${x.plan ? `<span class="num">${money(x.plan)}</span><small${use > 1 ? ' class="s-qh"' : ""}>đã chi ${x.spent ? pc(use) : "0%"}</small>` : x.spent ? `<span class="num">${money(x.spent)}</span><small>chưa có kế hoạch chi</small>` : `<small>Chưa có</small>`}</div></td><td><div class="two1"><span class="num">${fDn(r.d.O) || "–"}</span><small>${h.k === "xong" && pjQ(x) ? "xong " + fDn(pjQ(x)) : sl != null ? slipTxt(sl) : r.d.O == null ? "" : r.d.Q != null ? "đã xong" : r.d.O < D0 ? `<b class="s-qh">trễ ${D0 - r.d.O} ngày</b>` : daysTo(r.d.O).toLowerCase()}</small></div></td></tr>`; }).join("")}</tbody></table></div>`;
 }
 function vDA() {
   if (loaded && !TASKS.size) return `<h1>Dự án</h1>` + emptyAll();
   if (st.pj) { const x = pjFind(st.pj); if (x) return vPj(x); if (loaded) st.pj = ""; }
-  const L = P.projects(all()).filter(x => { const a = [x.r, ...x.kids]; return (!st.outlet || a.some(r => r.t.outlet === st.outlet)) && (!st.bp || a.some(r => r.t.bp === st.bp)); });
-  const n = k => L.filter(x => x.h.k === k).length, show = L.filter(x => st.pjH ? x.h.k === st.pjH : x.h.k !== "xong");
-  const G = [["Dự án", show.filter(x => x.r.t.cap === "Dự án")], ["Hạng mục", show.filter(x => x.r.t.cap !== "Dự án")]].filter(g => g[1].length);
-  const f = (k, l) => `<button data-pjh="${k}" aria-pressed="${st.pjH === k}"><i class="h-${k}"></i>${l}<b>${n(k)}</b></button>`;
-  return `<div class="row"><h1>Dự án</h1><span class="sp"></span>${can("create") && !ME?.bp ? `<button data-act="mau">Tạo từ mẫu</button>` : ""}${can("create") ? `<button class="pri" data-act="newPj">${ic("plus")}Thêm dự án</button>` : ""}</div><p class="sub">${n("do") ? `<b class="s-qh">${n("do")} dự án, hạng mục có nguy cơ</b>` : L.length ? "Không có dự án nào có nguy cơ" : "Chưa có dự án"}, ${L.length - n("xong")} đang chạy</p>
-  <div class="hf" role="group" aria-label="Lọc theo sức khoẻ">${f("do", "Nguy cơ")}${f("va", "Cần chú ý")}${f("xa", "Đúng tiến độ")}${f("xong", "Đã xong")}</div>
-  ${G.length ? G.map(([l, x]) => `<section class="blk"><h2>${l}<small>${x.length}</small></h2>${pjTable(x)}</section>`).join("") : `<div class="card empty">Không có dự án nào trong nhóm này.</div>`}
+  const qn = plain(st.pjQ || "").trim(), L = P.projects(all()).filter(x => { const a = [x.r, ...x.kids]; return (!st.outlet || a.some(r => r.t.outlet === st.outlet)) && (!st.bp || a.some(r => r.t.bp === st.bp)) && (!qn || plain(x.r.t.ten + " " + x.r.t.id).includes(qn)); });
+  const xong = x => x.h.k === "xong", run = L.filter(x => !xong(x)), fin = L.filter(xong).sort((a, b) => pjQ(b) - pjQ(a)), n = k => L.filter(x => x.h.k === k).length, S = st.pjS || "", H = S === "xong" ? "" : st.pjH;
+  const G = [["Đang triển khai", S === "xong" ? [] : run.filter(x => !H || x.h.k === H)], ["Đã xong", S === "run" || H ? [] : fin]].filter(g => g[1].length);
+  const s1 = (k, l, c) => `<button data-pjs="${k}" aria-pressed="${S === k}">${l} <b>${c}</b></button>`, f = (k, l) => n(k) || H === k ? `<button data-pjh="${k}" aria-pressed="${H === k}"><i class="h-${k}"></i>${l}<b>${n(k)}</b></button>` : "";
+  const loc = st.outlet || st.bp || qn || H;
+  return `<div class="row"><h1>Dự án</h1><span class="sp"></span>${can("create") && !ME?.bp ? `<button data-act="mau">Tạo từ mẫu</button>` : ""}${can("create") ? `<button class="pri" data-act="newPj">${ic("plus")}Thêm dự án</button>` : ""}</div><p class="sub">${n("do") ? `<b class="s-qh">${n("do")} dự án, hạng mục có nguy cơ</b>, ` : ""}${run.length} đang triển khai, ${fin.length} đã xong</p>
+  <div class="hf"><div class="tabs2" role="group" aria-label="Lọc theo tình trạng dự án">${s1("", "Tất cả", L.length)}${s1("run", "Đang triển khai", run.length)}${s1("xong", "Đã xong", fin.length)}</div><input id="pjQ" type="search" aria-label="Tìm dự án" placeholder="Tìm dự án theo tên, mã" value="${esc(st.pjQ || "")}">${S === "xong" ? "" : f("do", "Nguy cơ") + f("va", "Cần chú ý") + f("xa", "Đúng tiến độ")}</div>
+  ${G.length ? G.map(([l, x]) => `<section class="blk"><h2>${l}<small>${x.length}</small></h2>${pjTable(x)}</section>`).join("") : `<div class="card empty">${loc ? `Không có dự án nào khớp bộ lọc. <button class="lnk" data-act="clearPj">Bỏ bộ lọc</button>` : S === "xong" ? "Chưa có dự án nào xong." : S === "run" ? "Không có dự án nào đang triển khai." : "Chưa có dự án nào."}</div>`}
   <p class="note">Nguy cơ là có việc P1 đang trễ, cần chú ý là có việc khác trễ hoặc chờ duyệt. Tiến độ là số người phụ trách tự nhập ở dự án. Ngân sách lấy ở dự án, nếu dự án chưa ghi thì cộng từ việc con.</p>`;
 }
 function vPj(x) {
@@ -1219,7 +1222,7 @@ async function exportX(rows, name) {
 
 /* ---------- sự kiện ---------- */
 document.addEventListener("click", async e => {
-  const el = e.target.closest("[data-ed],[data-sort],[data-shut],[data-bulk],[data-view],[data-zoom],[data-pjt],[data-tai],[data-taig],[data-actt],[data-dpx],[data-ckx],[data-open],[data-who],[data-pj],[data-pjh],[data-oh],[data-act],[data-go],[data-cfgtab],[data-kpi],[data-flt],[data-cv],[data-mode],[data-day],[data-cell],[data-apr],[data-q],[data-drill],[data-rpx],[data-rpk],[data-rpat]");
+  const el = e.target.closest("[data-ed],[data-sort],[data-shut],[data-bulk],[data-view],[data-zoom],[data-pjt],[data-tai],[data-taig],[data-actt],[data-dpx],[data-ckx],[data-open],[data-who],[data-pj],[data-pjh],[data-pjs],[data-oh],[data-act],[data-go],[data-cfgtab],[data-kpi],[data-flt],[data-cv],[data-mode],[data-day],[data-cell],[data-apr],[data-q],[data-drill],[data-rpx],[data-rpk],[data-rpat]");
   if (!el) return;
   const ds = el.dataset;
   if (ds.apr) return approve(ds.id, ds.apr === "ok");
@@ -1243,6 +1246,7 @@ document.addEventListener("click", async e => {
   if (ds.go) return go(ds.go, ds.go === "du-an" ? { pj: "" } : null);
   if (ds.who) { gsClose(); return go("cong-viec", { q: "", cvPic: ds.who, cv: "all", cvSys: "", cvUu: "" }); }
   if (ds.pj) { e.preventDefault(); if (cur) closeDrawer(true); return go("du-an", { pj: ds.pj, pjH: "" }); }
+  if (ds.pjs != null) { st.pjS = ds.pjs; if (ds.pjs === "xong") st.pjH = ""; if (st.view !== "du-an" || st.pj) { e.preventDefault(); return go("du-an", { pj: "", pjH: "", pjQ: "" }); } return render(); }
   if (ds.pjh) { st.pjH = st.pjH === ds.pjh ? "" : ds.pjh; save(); return render(); }
   if (ds.oh) return go("cong-viec", { outlet: ds.oh, cv: "all", cvSys: ds.s || "", cvUu: "", cvPic: "", q: "", mode: "bang" });
   if (ds.kpi != null) return go("cong-viec", { cv: "all", cvSys: ds.kpi, cvUu: "", cvPic: "", q: "", mode: "bang" });
@@ -1268,6 +1272,7 @@ document.addEventListener("click", async e => {
   if (a === "cmSend") return cmSend(); if (a === "cmRe") return cmReply(+el.dataset.at); if (a === "cmReX") return cmReply(null); if (a === "cmMore") { cur.cmOpen.add(+el.dataset.at); const b = document.querySelector(".cms.tk"), y = b.scrollTop; drawAct(true); b.isConnected ? b.scrollTop = y : 0; return; }
   if (a === "depAdd") return depAdd(el);
   if (a === "close") closeDrawer();
+  else if (a === "clearPj") { Object.assign(st, { outlet: "", bp: "", pjQ: "", pjH: "" }); save(); render(); }
   else if (a === "clearF") { Object.assign(st, { nam: "", thang: "", outlet: "", bp: "" }); save(); render(); }
   else if (a === "new") openTask(null, st.view === "du-an" && st.pj && TASKS.has(st.pj) ? (({ id, outlet, bp, nhom }) => ({ parent: id, outlet, bp, nhom }))(TASKS.get(st.pj)) : null);
   else if (a === "newPj") openTask(null, { cap: "Dự án" });
@@ -1302,6 +1307,7 @@ document.addEventListener("dragend", () => { card = null; document.querySelector
 document.addEventListener("input", e => {
   if (e.target.dataset.qa != null) { QA.key = e.target.id.slice(3); QA.val = e.target.value; }
   if (e.target.id === "cmI" && e.inputType === "insertText" && e.data === "@") atPop(e.target);
+  if (e.target.id === "pjQ") { st.pjQ = e.target.value; clearTimeout(render.q); render.q = setTimeout(render, 200); }
   if (e.target.id === "q") { st.q = e.target.value; st.lim = 300; save(); clearTimeout(render.q); render.q = setTimeout(render, 200); }
   if (e.target.id === "rp_y" || e.target.id === "rp_d") { const n = rpNow(); DRAFT.set(n.key, { y: $("rp_y").value, d: $("rp_d").value }); rpDraw(); clearTimeout(saveRp.h); saveRp.h = setTimeout(saveRp, 1200); }
   if (e.target.id === "gs") gsDraw();
